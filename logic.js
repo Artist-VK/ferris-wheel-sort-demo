@@ -14,8 +14,20 @@
   }
   function cabAt(L, s, slot) { return (((slot - s.off) % L.n) + L.n) % L.n; }
 
+  // True when riders of this cabin's color are still waiting and no other cabin has that color.
+  function lastNeeded(L, s, c) {
+    var col = s.cab[c], i, p, k;
+    for (i = 0; i < L.n; i++) if (i !== c && s.cab[i] === col) return false;
+    for (p = 0; p < L.platforms.length; p++) {
+      var q = L.platforms[p].queue;
+      for (k = s.q[p]; k < q.length; k++) if (q[k] === col) return true;
+    }
+    return false;
+  }
+
   // Board every front rider whose color matches the cabin at their platform.
-  // A full cabin leaves; the next color (if any are left) replaces it.
+  // A full cabin leaves; the next color (if any are left) replaces it - unless that would remove
+  // the only cabin of a color riders still need. That keeps every level finishable: no dead ends.
   function resolve(L, s, ev) {
     for (var p = 0; p < L.platforms.length; p++) {
       var P = L.platforms[p], c = cabAt(L, s, P.slot);
@@ -25,7 +37,7 @@
         if (s.cnt[c] >= L.cap) {
           var from = s.cab[c];
           s.cnt[c] = 0;
-          if (L.next && s.nx < L.next.length) s.cab[c] = L.next[s.nx++];
+          if (L.next && s.nx < L.next.length && !lastNeeded(L, s, c)) s.cab[c] = L.next[s.nx++];
           if (ev) ev.push({ t: 'full', c: c, from: from, to: s.cab[c], nx: s.nx });
         }
       }

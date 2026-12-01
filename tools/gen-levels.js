@@ -21,7 +21,7 @@ const SPECS = [
   { n: 6, k: 3, plats: [[0, 4], [2, 3]],         next: 0, slack: 3, opt: [5, 9] },
   { n: 6, k: 4, plats: [[0, 5], [4, 4]],         next: 0, slack: 3, opt: [7, 12] },
   { n: 6, k: 4, plats: [[0, 6], [3, 5]],         next: 0, slack: 2, opt: [8, 14] },
-  { n: 6, k: 4, plats: [[0, 6], [2, 4]],         next: 3, slack: 3, opt: [7, 13] },
+  { n: 6, k: 4, plats: [[0, 6], [2, 4]],         next: 3, slack: 4, opt: [7, 11],  easy: true },   // first NEXT level: keep it gentle
   { n: 6, k: 4, plats: [[0, 5], [2, 4], [4, 4]], next: 0, slack: 2, opt: [8, 14] },
   { n: 8, k: 5, plats: [[0, 6], [2, 4], [6, 4]], next: 3, slack: 3, opt: [9, 16] },
   { n: 8, k: 5, plats: [[0, 7], [3, 5], [5, 5]], next: 4, slack: 2, opt: [10, 18] },
