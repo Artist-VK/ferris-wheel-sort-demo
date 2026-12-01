@@ -57,8 +57,15 @@
   #ov .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
   #ov button { padding: 11px 18px; font-weight: 500; }
   #ov button.primary { border: 0; color: #4a2a05; background: linear-gradient(180deg, #ffe08a, #ffb53d); box-shadow: 0 4px 0 var(--gold-d); }
-  table { border-collapse: collapse; margin: 0 auto 14px; font-size: 13px; font-variant-numeric: tabular-nums; }
-  th, td { padding: 3px 8px; border-bottom: 1px solid var(--line); text-align: right; }
+  /* stats: the card never grows past the screen; the table scrolls inside it under a fixed heading row */
+  #ov .card.stats { display: flex; flex-direction: column; box-sizing: border-box; max-height: calc(100% - 24px); margin: 12px; padding: 18px 14px; }
+  #ov .card.stats h2 { font-size: 22px; }
+  #ov .card.stats p { margin: 0 0 10px; font-size: 13px; }
+  .tablewrap { overflow: auto; min-height: 0; margin-bottom: 14px; border: 1px solid var(--line); border-radius: 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
+  th { position: sticky; top: 0; z-index: 1; background: #4a3199; color: var(--gold); font-weight: 600; line-height: 1.2; white-space: normal; }
+  tr.cur td { background: rgba(255, 201, 74, .16); }
   @keyframes pop { 0% { transform: scale(.3); opacity: 0; } 70% { transform: scale(1.15); } 100% { transform: scale(1); opacity: 1; } }
   .stars { font-size: 44px; letter-spacing: 6px; color: var(--gold); text-shadow: 0 0 18px rgba(255, 201, 74, .7); animation: pop .45s ease-out; }
   /* tutorial (levels 1-2) */
@@ -289,7 +296,7 @@
     var cur = box.querySelector('.cur');                       // keep the current level in view in the strip
     if (cur) box.scrollLeft = cur.offsetLeft - box.offsetLeft - box.clientWidth / 2 + cur.offsetWidth / 2;
   }
-  function show(html) { card.innerHTML = html; ov.classList.add('on'); }
+  function show(html, cls) { card.className = 'card' + (cls ? ' ' + cls : ''); card.innerHTML = html; ov.classList.add('on'); }
   function hide() { ov.classList.remove('on'); }
 
   // ---------- tutorial (levels 1-2) ----------
@@ -419,11 +426,14 @@
   function showStats() {
     var rows = LEVELS.map(function (lv, i) {
       var s = stats[i] || {};
-      return '<tr><td>' + (i + 1) + '</td><td>' + (s.starts || 0) + '</td><td>' + (s.wins || 0) + '</td><td>' + (s.outOfMoves || 0) +
-        '</td><td>' + (s.stuck || 0) + '</td><td>' + (s.best == null ? '-' : s.best + ' / ' + lv.par) + '</td><td>' + (s.secToWin == null ? '-' : s.secToWin + 's') + '</td></tr>';
+      return '<tr' + (i === li ? ' class="cur"' : '') + '><td>' + (i + 1) + '</td><td>' + (s.starts || 0) + '</td><td>' + (s.wins || 0) + '</td><td>' + (s.outOfMoves || 0) +
+        '</td><td>' + (s.best == null ? '-' : s.best + ' / ' + lv.par) + '</td><td>' + (s.secToWin == null ? '-' : s.secToWin + 's') + '</td></tr>';
     }).join('');
-    show('<h2>Play-test stats</h2><table><tr><th>Lvl</th><th>Starts</th><th>Wins</th><th>No moves</th><th>Stuck</th><th>Best / par</th><th>1st win</th></tr>' + rows +
-      '</table><div class="row"><button id="oCopy">Copy</button><button id="oReset">Reset stats</button><button class="primary" id="oClose">Close</button></div>');
+    show('<h2>Play-test stats</h2><p>Saved in this browser only.</p><div class="tablewrap"><table><thead><tr><th>Level</th><th>Times started</th><th>Wins</th>' +
+      '<th>Ran out of moves</th><th>Best moves / fewest possible</th><th>Time to first win</th></tr></thead><tbody>' + rows +
+      '</tbody></table></div><div class="row"><button id="oCopy">Copy</button><button id="oReset">Reset stats</button><button class="primary" id="oClose">Close</button></div>', 'stats');
+    var row = card.querySelector('tr.cur');                      // bring the current level's row into view
+    if (row) card.querySelector('.tablewrap').scrollTop = Math.max(0, row.offsetTop - 80);
     document.getElementById('oClose').onclick = function () { if (over) load(li); else hide(); };
     document.getElementById('oReset').onclick = function () { stats = {}; try { localStorage.removeItem(STORE); } catch (e) {} showStats(); hud(); };
     document.getElementById('oCopy').onclick = function () {
