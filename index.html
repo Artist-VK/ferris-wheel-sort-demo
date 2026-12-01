@@ -118,7 +118,7 @@
   var HANG = 13;                                                          // cabins hang a little below the rim
   var HINTS = {
     2: 'Two platforms now. One good spin can board riders on both.',
-    5: 'New: a full cabin leaves and a NEXT CABIN color takes its place. You only need to board every rider.',
+    5: 'New: when a cabin fills up, it comes back in the first NEXT CABINS color. A small tag on a cabin shows what it will become.',
     7: 'Bigger wheel, three platforms.',
     10: 'Four platforms. Look for a spin that boards two at once.',
     15: 'Small cabins: only 2 seats, so they fill and change color fast.',
@@ -177,6 +177,19 @@
     svg.setAttribute('viewBox', f(VB.x) + ' ' + f(VB.y) + ' ' + f(half * 2) + ' ' + f(bot + 10 - top));
   }
 
+  // Will this cabin take the next color when it fills? (Same rule as logic.js: never if riders
+  // still need this color and no other cabin has it.)
+  function willChange(i) {
+    if (!L.next || D.nx >= L.next.length) return false;
+    var col = D.cab[i], j, p, k, waiting = 0;
+    for (j = 0; j < L.n; j++) if (j !== i && D.cab[j] === col) return true;
+    for (p = 0; p < L.platforms.length; p++) {
+      var q = L.platforms[p].queue;
+      for (k = D.q[p]; k < q.length; k++) if (q[k] === col) waiting++;
+    }
+    return waiting <= 1;                 // the one rider who fills it is the last of that color
+  }
+
   // ---------- drawing ----------
   function draw(now) {
     var h = '', i, p, c;
@@ -223,6 +236,11 @@
         h += '<circle cx="' + f(c.x + (s - (L.cap - 1) / 2) * Math.min(11, 26 / Math.max(1, L.cap - 1))) + '" cy="' + f(c.y - 4) + '" r="3.9" fill="' + (s < D.cnt[i] ? '#fff' : 'rgba(255,255,255,.16)') + '"/>';
       }
       h += shape(k2, c.x, c.y + 10.5, 5, '#fff');
+      // one rider short of full: a small tag shows the color this cabin will turn into
+      if (!over && D.cnt[i] === L.cap - 1 && willChange(i)) {
+        var nk = L.next[D.nx];
+        h += '<rect x="' + f(c.x + 11) + '" y="' + f(c.y - 33) + '" width="20" height="17" rx="5" fill="' + COLORS[nk] + '" stroke="#fff" stroke-width="2"/>' + shape(nk, c.x + 21, c.y - 24.5, 4, '#fff');
+      }
     }
     if (tut && !busy) {
       var pu = 3 + 2.5 * Math.sin(now / 160), fr = pos(tut.slot, R + Q0);
@@ -254,7 +272,7 @@
       h += '<text x="' + f(nx0) + '" y="' + f(ny0 + 16) + '" fill="#cfc4ee" font-size="13" font-weight="500">NEXT CABINS</text>';
       for (i = D.nx; i < L.next.length && i < D.nx + 4; i++) {
         var x = nx0 + 98 + (i - D.nx) * 28;
-        h += '<rect x="' + f(x) + '" y="' + f(ny0 + 1) + '" width="24" height="20" rx="6" fill="' + COLORS[L.next[i]] + '" stroke="' + DARK[L.next[i]] + '" stroke-width="1.5"/>' + shape(L.next[i], x + 12, ny0 + 11, 4.5, '#fff');
+        h += '<rect x="' + f(x) + '" y="' + f(ny0 + 1) + '" width="24" height="20" rx="6" fill="' + COLORS[L.next[i]] + '" stroke="' + (i === D.nx ? '#fff' : DARK[L.next[i]]) + '" stroke-width="' + (i === D.nx ? 2 : 1.5) + '"/>' + shape(L.next[i], x + 12, ny0 + 11, 4.5, '#fff');
       }
       if (L.next.length - D.nx > 4) h += '<text x="' + f(nx0 + 98 + 4 * 28) + '" y="' + f(ny0 + 16) + '" fill="#cfc4ee" font-size="13">+' + (L.next.length - D.nx - 4) + '</text>';
       if (D.nx >= L.next.length) h += '<text x="' + f(nx0 + 98) + '" y="' + f(ny0 + 16) + '" fill="#9a8fc4" font-size="13">none left</text>';
