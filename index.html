@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Ferris Wheel Sort - grey-box demo</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: manipulation;
+    background: #14161f; color: #e8e8ee;
+    font-family: system-ui, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  #app { max-width: 560px; margin: 0 auto; height: 100%; height: 100dvh; box-sizing: border-box; display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  #hud { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; font-size: 16px; }
+  #moves b { font-size: 24px; }
+  #moves.low b { color: #ff6b6b; }
+  button { font: inherit; color: inherit; background: #2a2d3d; border: 1px solid #3d4157; border-radius: 10px;
+    padding: 8px 12px; cursor: pointer; }
+  button:active { background: #363a50; }
+  #stage { flex: 1; min-height: 0; position: relative; }
+  svg { width: 100%; height: 100%; display: block; touch-action: manipulation; user-select: none; }
+  #hint { min-height: 40px; text-align: center; padding: 0 16px; font-size: 14px; color: #aab0c8; }
+  #ctl { display: flex; gap: 12px; padding: 8px 14px; }
+  #ctl button { flex: 1; font-size: 34px; padding: 14px 0; min-height: 64px; }
+  #lv { display: flex; gap: 4px; justify-content: center; padding: 0 10px 10px; }
+  #lv button { flex: 1 1 0; min-width: 0; max-width: 44px; padding: 8px 0; font-size: 13px; }
+  #lv button.cur { border-color: #fff; }
+  #lv button.done { background: #234a2c; }
+  #ov { position: absolute; inset: 0; background: rgba(10, 11, 18, .86); display: none; align-items: center;
+    justify-content: center; text-align: center; overflow: auto; }
+  #ov.on { display: flex; }
+  #ov .card { padding: 20px; max-width: 420px; }
+  #ov h2 { margin: 0 0 8px; font-size: 26px; font-weight: 600; }
+  #ov p { margin: 6px 0 16px; color: #c5c9dc; }
+  #ov .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  #ov button.primary { background: #3b6cf0; border-color: #5a85ff; }
+  table { border-collapse: collapse; margin: 0 auto 14px; font-size: 13px; }
+  th, td { padding: 3px 8px; border-bottom: 1px solid #2c3042; text-align: right; }
+  .stars { font-size: 30px; letter-spacing: 4px; color: #f5c542; }
+  /* tutorial (levels 1-2) */
+  #hint.tut { min-height: 58px; font-size: 16px; line-height: 1.35; color: #fff; }
+  @keyframes glow { 0%, 100% { box-shadow: 0 0 0 3px rgba(255, 213, 74, .95), 0 0 10px rgba(255, 213, 74, .5); }
+                    50% { box-shadow: 0 0 0 3px rgba(255, 213, 74, .95), 0 0 30px rgba(255, 213, 74, .95); } }
+  @keyframes bob { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, 9px); } }
+  @keyframes blink { 50% { opacity: .35; } }
+  #ctl button.glow { position: relative; border-color: #ffd54a; background: #3b3a2a; animation: glow 1s ease-in-out infinite; }
+  #ctl button.glow::after { content: "\1F447"; position: absolute; left: 50%; top: -40px; font-size: 30px;
+    animation: bob .8s ease-in-out infinite; pointer-events: none; }
+  #moves.glow b { color: #ffd54a; animation: blink .8s ease-in-out infinite; }
+  @media (max-width: 380px) { #hud { font-size: 14px; padding: 8px 10px; } #hud button { padding: 7px 9px; } #hint { font-size: 13px; } }
+  /* Phone held sideways: spin buttons move to the left and right of the wheel. */
+  @media (orientation: landscape) and (max-height: 520px) {
+    #app { max-width: none; display: grid; grid-template-columns: 110px 1fr 110px; grid-template-rows: auto auto 1fr;
+      grid-template-areas: "hud hud hud" "hint hint hint" "l stage r"; }
+    #hud { grid-area: hud; padding: 4px 14px; }
+    #hint, #hint.tut { grid-area: hint; min-height: 0; font-size: 13px; }
+    #ctl button.glow::after { top: 10px; }
+    #stage { grid-area: stage; }
+    #ctl { display: contents; }
+    #bL { grid-area: l; margin: 8px; } #bR { grid-area: r; margin: 8px; }
+    #lv { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <span id="lvl">Level 1</span>
+    <span id="moves">Moves <b>0</b></span>
+    <span><button id="bStats" title="Play-test stats">Stats</button> <button id="bRetry">Restart</button></span>
+  </div>
+  <div id="hint"></div>
+  <div id="stage">
+    <svg id="svg" viewBox="0 0 480 620" preserveAspectRatio="xMidYMid meet"></svg>
+    <div id="ov"><div class="card" id="card"></div></div>
+  </div>
+  <div id="ctl">
+    <button id="bL" aria-label="Spin counter-clockwise">&#8634;</button>
+    <button id="bR" aria-label="Spin clockwise">&#8635;</button>
+  </div>
+  <div id="lv"></div>
+</div>
+<script src="logic.js"></script>
+<script src="levels.js"></script>
+<script>
+(function () {
+  var LEVELS = window.FW_LEVELS, FW = window.FW;
+  var COLORS = ['#E5484D', '#3B82F6', '#F5A524', '#46A758', '#8E6CF0'];
+  var HINTS = {
+    2: 'Two platforms now. One good spin can board riders on both.',
+    5: 'New: a full cabin leaves and the NEXT color takes its place. Plan which cabin you fill.',
+    7: 'Bigger wheel, three platforms.'
+  };
+  var CX = 240, CY = 300, R = 105, Q0 = 49, QS = 21, VB = { x: 0, y: 0 };
+  var svg = document.getElementById('svg'), ov = document.getElementById('ov'), card = document.getElementById('card');
+
+  var li = 0, L, S, D, busy = false, over = false, tweens = [], fx = [], fliers = [], t0 = 0;
+
+  // ---------- play-test stats (kept in this browser only) ----------
+  var STORE = 'fw_greybox_stats_v1', stats;
+  try { stats = JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { stats = {}; }
+  function rec(kind, extra) {
+    var s = stats[li] || (stats[li] = { starts: 0, wins: 0, outOfMoves: 0, stuck: 0, best: null, secToWin: null });
+    s[kind]++;
+    if (kind === 'wins') {
+      if (s.best === null || extra.moves < s.best) s.best = extra.moves;
+      if (s.secToWin === null) s.secToWin = extra.sec;
+    }
+    try { localStorage.setItem(STORE, JSON.stringify(stats)); } catch (e) {}
+  }
+
+  // ---------- geometry ----------
+  function pos(slot, rad) {
+    var a = Math.PI / 2 + slot * 2 * Math.PI / L.n;
+    return { x: CX + rad * Math.cos(a), y: CY + rad * Math.sin(a) };
+  }
+  function f(n) { return n.toFixed(1); }
+  // Each color also has its own shape, so the game does not depend on color vision.
+  function shape(k, x, y, r, fill, extra) {
+    extra = extra || '';
+    var pts, i;
+    if (k === 0) return '<circle cx="' + f(x) + '" cy="' + f(y) + '" r="' + f(r) + '" fill="' + fill + '" ' + extra + '/>';
+    if (k === 2) return '<rect x="' + f(x - r * .85) + '" y="' + f(y - r * .85) + '" width="' + f(r * 1.7) + '" height="' + f(r * 1.7) + '" rx="2" fill="' + fill + '" ' + extra + '/>';
+    if (k === 1) pts = [[0, -1.1], [1.05, .8], [-1.05, .8]];
+    else if (k === 3) pts = [[0, -1.2], [1.05, 0], [0, 1.2], [-1.05, 0]];
+    else { pts = []; for (i = 0; i < 10; i++) { var rr = i % 2 ? .5 : 1.25, a = -Math.PI / 2 + i * Math.PI / 5; pts.push([rr * Math.cos(a), rr * Math.sin(a)]); } }
+    return '<polygon points="' + pts.map(function (p) { return f(x + p[0] * r) + ',' + f(y + p[1] * r); }).join(' ') + '" fill="' + fill + '" ' + extra + '/>';
+  }
+
+  // Crop the view to the wheel plus its queues, so the wheel is as large as the screen allows.
+  function fit() {
+    var half = R + 32, top = CY - R - 30, bot = CY + R + 30;
+    L.platforms.forEach(function (P) {
+      var e = pos(P.slot, R + Q0 + QS * (P.queue.length - 1) + 14);
+      half = Math.max(half, Math.abs(e.x - CX));
+      top = Math.min(top, e.y); bot = Math.max(bot, e.y);
+    });
+    half += 10;
+    top -= (L.next && L.next.length) ? 42 : 10;
+    VB = { x: CX - half, y: top };
+    svg.setAttribute('viewBox', f(VB.x) + ' ' + f(VB.y) + ' ' + f(half * 2) + ' ' + f(bot + 10 - top));
+  }
+
+  // ---------- drawing ----------
+  function draw(now) {
+    var h = '', i, p, c;
+    for (i = tweens.length - 1; i >= 0; i--) {
+      var tw = tweens[i], t = Math.min(1, (now - tw.t0) / tw.d);
+      tw.fn(t);
+      if (t >= 1) { tweens.splice(i, 1); tw.done(); }
+    }
+    h += '<circle cx="' + CX + '" cy="' + CY + '" r="' + R + '" fill="none" stroke="#3a3e55" stroke-width="5"/>';
+    for (i = 0; i < L.n; i++) { c = pos(i + D.rot, R); h += '<line x1="' + CX + '" y1="' + CY + '" x2="' + f(c.x) + '" y2="' + f(c.y) + '" stroke="#3a3e55" stroke-width="2"/>'; }
+    h += '<circle cx="' + CX + '" cy="' + CY + '" r="13" fill="#4a4f6b"/>';
+
+    for (p = 0; p < L.platforms.length; p++) {
+      var P = L.platforms[p], front = pos(P.slot, R + Q0);
+      h += '<circle cx="' + f(front.x) + '" cy="' + f(front.y) + '" r="15" fill="none" stroke="#6b7090" stroke-width="1.5" stroke-dasharray="4 3"/>';
+      for (var k = D.q[p]; k < P.queue.length; k++) {
+        var j = k - D.q[p], pt = pos(P.slot, R + Q0 + QS * j);
+        h += shape(P.queue[k], pt.x, pt.y, j === 0 ? 10.5 : 8.5, COLORS[P.queue[k]], j === 0 ? 'stroke="#fff" stroke-width="1.5"' : 'opacity=".85"');
+      }
+    }
+    for (i = 0; i < L.n; i++) {
+      c = pos(i + D.rot, R);
+      h += '<rect x="' + f(c.x - 23) + '" y="' + f(c.y - 20) + '" width="46" height="40" rx="9" fill="' + COLORS[D.cab[i]] + '" stroke="#0b0c12" stroke-width="2"/>';
+      h += shape(D.cab[i], c.x, c.y - 7, 6, '#fff', 'opacity=".95"');
+      for (var s = 0; s < L.cap; s++) {
+        h += '<circle cx="' + f(c.x + (s - (L.cap - 1) / 2) * 12) + '" cy="' + f(c.y + 10) + '" r="4" fill="' + (s < D.cnt[i] ? '#fff' : 'rgba(0,0,0,.35)') + '"/>';
+      }
+    }
+    if (tut && !busy) {
+      var pu = 3 + 2.5 * Math.sin(now / 160), fr = pos(tut.slot, R + Q0);
+      c = pos(tut.cab + D.rot, R);
+      h += '<rect x="' + f(c.x - 27 - pu) + '" y="' + f(c.y - 24 - pu) + '" width="' + f(54 + 2 * pu) + '" height="' + f(48 + 2 * pu) + '" rx="13" fill="none" stroke="#ffd54a" stroke-width="3"/>';
+      h += '<circle cx="' + f(fr.x) + '" cy="' + f(fr.y) + '" r="' + f(16 + pu) + '" fill="none" stroke="#ffd54a" stroke-width="2.5"/>';
+    }
+    for (i = 0; i < fliers.length; i++) h += shape(fliers[i].color, fliers[i].x, fliers[i].y, 10, COLORS[fliers[i].color], 'stroke="#fff" stroke-width="1.5"');
+    for (i = fx.length - 1; i >= 0; i--) {
+      var age = (now - fx[i].t0) / 480;
+      if (age >= 1) { fx.splice(i, 1); continue; }
+      h += '<circle cx="' + f(fx[i].x) + '" cy="' + f(fx[i].y) + '" r="' + f(22 + age * 34) + '" fill="none" stroke="' + fx[i].color + '" stroke-width="' + f(5 * (1 - age)) + '" opacity="' + f(1 - age) + '"/>';
+      for (var d = 0; d < 8; d++) {
+        var a = d * Math.PI / 4, rr = 18 + age * 46;
+        h += '<circle cx="' + f(fx[i].x + rr * Math.cos(a)) + '" cy="' + f(fx[i].y + rr * Math.sin(a)) + '" r="3" fill="#fff" opacity="' + f(1 - age) + '"/>';
+      }
+    }
+    if (L.next && L.next.length) {
+      var nx0 = VB.x + 10, ny0 = VB.y + 8;
+      h += '<text x="' + f(nx0) + '" y="' + f(ny0 + 16) + '" fill="#aab0c8" font-size="13">NEXT</text>';
+      for (i = D.nx; i < L.next.length; i++) {
+        var x = nx0 + 46 + (i - D.nx) * 30;
+        h += '<rect x="' + f(x) + '" y="' + f(ny0 + 1) + '" width="24" height="20" rx="5" fill="' + COLORS[L.next[i]] + '"/>' + shape(L.next[i], x + 12, ny0 + 11, 4.5, '#fff');
+      }
+      if (D.nx >= L.next.length) h += '<text x="' + f(nx0 + 46) + '" y="' + f(ny0 + 16) + '" fill="#6b7090" font-size="13">none left</text>';
+    }
+    svg.innerHTML = h;
+    requestAnimationFrame(draw);
+  }
+  function tween(d, fn) { return new Promise(function (res) { tweens.push({ t0: performance.now(), d: d, fn: fn, done: res }); }); }
+  function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+  function sleep(ms) { return new Promise(function (res) { setTimeout(res, ms); }); }
+  function ease(t) { return t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+
+  // ---------- HUD ----------
+  function hud() {
+    var left = L.limit - S.moves, m = document.getElementById('moves');
+    document.getElementById('lvl').textContent = 'Level ' + (li + 1) + ' / ' + LEVELS.length;
+    m.querySelector('b').textContent = left;
+    m.className = left <= 2 ? 'low' : '';
+    if (li > 1) document.getElementById('hint').textContent = HINTS[li] || '';
+    var box = document.getElementById('lv'); box.innerHTML = '';
+    LEVELS.forEach(function (_, i) {
+      var b = document.createElement('button');
+      b.textContent = i + 1;
+      b.className = (i === li ? 'cur ' : '') + (stats[i] && stats[i].wins ? 'done' : '');
+      b.onclick = function () { load(i); };
+      box.appendChild(b);
+    });
+  }
+  function show(html) { card.innerHTML = html; ov.classList.add('on'); }
+  function hide() { ov.classList.remove('on'); }
+
+  // ---------- tutorial (levels 1-2) ----------
+  // Soft guidance: the solver's best spin glows and the matching cabin is ringed, but both buttons still work.
+  var NAMES = ['red', 'blue', 'yellow', 'green', 'purple'];
+  var tut = null, tutNote = '';
+  function cname(k) { return '<b style="color:' + COLORS[k] + '">' + NAMES[k] + '</b>'; }
+  function bestDir() {
+    var cur = FW.solve(L, S), dirs = [1, -1];
+    for (var i = 0; i < 2; i++) {
+      var t = FW.clone(S);
+      t.off = (((t.off + dirs[i]) % L.n) + L.n) % L.n;
+      FW.resolve(L, t, null);
+      if ((FW.won(L, t) ? 0 : FW.solve(L, t)) === cur - 1) return dirs[i];
+    }
+    return 1;
+  }
+  function clearGuide() {
+    tut = null;
+    document.getElementById('bL').classList.remove('glow');
+    document.getElementById('bR').classList.remove('glow');
+    document.getElementById('moves').classList.remove('glow');
+  }
+  function guide() {
+    clearGuide();
+    var el = document.getElementById('hint');
+    if (li > 1) { el.className = ''; return; }
+    el.className = 'tut';
+    var P = L.platforms[0], front = P.queue[S.q[0]], dir = bestDir(), txt, help = true;
+    if (li === 0) {
+      if (S.moves === 0) txt = 'Riders wait below the wheel. Tap the glowing button to spin it one step.';
+      else txt = tutNote + ' Next rider is ' + cname(front) + ': bring a ' + cname(front) + ' cabin down to them.';
+    } else if (S.moves === 0) {
+      txt = 'Each spin costs 1 move and you only get ' + L.limit + '. Watch the counter at the top.';
+      document.getElementById('moves').classList.add('glow');
+    } else if (S.moves < 3) {
+      txt = 'The wheel turns both ways. Take the shorter way to a ' + cname(front) + ' cabin.';
+    } else {
+      txt = 'Your turn! Finish this level on your own.'; help = false;
+    }
+    el.innerHTML = txt;
+    if (!help) return;
+    document.getElementById(dir > 0 ? 'bR' : 'bL').classList.add('glow');
+    for (var k = 1; k <= L.n; k++) {
+      var c = (((P.slot - (S.off + dir * k)) % L.n) + L.n) % L.n;
+      if (S.cab[c] === front) { tut = { cab: c, slot: P.slot }; break; }
+    }
+  }
+
+  // ---------- game flow ----------
+  function load(i) {
+    li = i; L = LEVELS[li]; S = FW.init(L);
+    D = { rot: 0, cab: S.cab.slice(), cnt: S.cnt.slice(), q: S.q.slice(), nx: 0 };
+    busy = false; over = false; fx = []; fliers = []; tweens = []; t0 = performance.now();
+    fit(); rec('starts'); hide(); hud(); tutNote = ''; guide();
+  }
+  async function play(dir) {
+    if (busy || over) return;
+    busy = true; clearGuide();
+    var ev = FW.move(L, S, dir), from = D.rot, me = L;
+    tutNote = ev.some(function (e) { return e.t === 'full'; }) ? 'Full! 3 riders fill a cabin and it lifts off.'
+            : ev.length ? 'Same color, so the rider hops on.' : 'No match there, keep going.';
+    hud();
+    await tween(190, function (t) { D.rot = from + dir * ease(t); });
+    D.rot = from + dir;
+    for (var i = 0; i < ev.length; i++) {
+      if (L !== me) return;                               // level was changed mid-animation
+      var e = ev[i];
+      if (e.t === 'board') {
+        var a = pos(L.platforms[e.p].slot, R + Q0), fl = { color: e.color, x: a.x, y: a.y };
+        D.q[e.p]++; fliers.push(fl);
+        await tween(130, function (t) { var b = pos(e.c + D.rot, R); fl.x = a.x + (b.x - a.x) * t; fl.y = a.y + (b.y - a.y) * t; });
+        fliers.splice(fliers.indexOf(fl), 1);
+        D.cnt[e.c]++;
+        buzz(8);
+      } else {
+        await sleep(110);
+        var c = pos(e.c + D.rot, R);
+        fx.push({ x: c.x, y: c.y, color: COLORS[e.from], t0: performance.now() });
+        D.cnt[e.c] = 0; D.cab[e.c] = e.to; D.nx = e.nx;
+        buzz(30);
+        await sleep(170);
+      }
+    }
+    if (L !== me) return;
+    if (FW.won(L, S)) return win();
+    if (S.moves >= L.limit) return fail('Out of moves', 'outOfMoves');
+    if (FW.solve(L, S) === -1) return fail('Stuck: the colors left on the wheel cannot finish this', 'stuck');
+    busy = false; guide();
+  }
+  function win() {
+    over = true;
+    var sec = Math.round((performance.now() - t0) / 1000);
+    rec('wins', { moves: S.moves, sec: sec });
+    var stars = S.moves <= L.par ? 3 : S.moves <= L.par + Math.ceil((L.limit - L.par) / 2) ? 2 : 1;
+    var last = li === LEVELS.length - 1;
+    hud();
+    show('<div class="stars">' + '★'.repeat(stars) + '<span style="opacity:.25">' + '★'.repeat(3 - stars) + '</span></div>' +
+      '<h2>' + (last ? 'All 10 levels done!' : li === 1 ? 'Tutorial done!' : 'Level clear!') + '</h2>' +
+      '<p>You used ' + S.moves + ' moves. Fewest possible: ' + L.par + '.</p><div class="row">' +
+      '<button id="oRetry">Replay</button>' +
+      (last ? '<button class="primary" id="oStats">See stats</button>' : '<button class="primary" id="oNext">Next level</button>') + '</div>');
+    document.getElementById('oRetry').onclick = function () { load(li); };
+    if (last) document.getElementById('oStats').onclick = showStats;
+    else document.getElementById('oNext').onclick = function () { load(li + 1); };
+  }
+  function fail(msg, kind) {
+    over = true; rec(kind);
+    show('<h2>' + msg + '</h2><p>Fewest moves possible on this level: ' + L.par + ' (you get ' + L.limit + ').</p>' +
+      '<div class="row"><button class="primary" id="oRetry">Try again</button></div>');
+    document.getElementById('oRetry').onclick = function () { load(li); };
+  }
+  function showStats() {
+    var rows = LEVELS.map(function (lv, i) {
+      var s = stats[i] || {};
+      return '<tr><td>' + (i + 1) + '</td><td>' + (s.starts || 0) + '</td><td>' + (s.wins || 0) + '</td><td>' + (s.outOfMoves || 0) +
+        '</td><td>' + (s.stuck || 0) + '</td><td>' + (s.best == null ? '-' : s.best + ' / ' + lv.par) + '</td><td>' + (s.secToWin == null ? '-' : s.secToWin + 's') + '</td></tr>';
+    }).join('');
+    show('<h2>Play-test stats</h2><table><tr><th>Lvl</th><th>Starts</th><th>Wins</th><th>No moves</th><th>Stuck</th><th>Best / par</th><th>1st win</th></tr>' + rows +
+      '</table><div class="row"><button id="oCopy">Copy</button><button id="oReset">Reset stats</button><button class="primary" id="oClose">Close</button></div>');
+    document.getElementById('oClose').onclick = function () { if (over) load(li); else hide(); };
+    document.getElementById('oReset').onclick = function () { stats = {}; try { localStorage.removeItem(STORE); } catch (e) {} showStats(); hud(); };
+    document.getElementById('oCopy').onclick = function () {
+      if (navigator.clipboard) navigator.clipboard.writeText(JSON.stringify(stats));
+      this.textContent = 'Copied';
+    };
+  }
+
+  document.getElementById('bL').onclick = function () { play(-1); };
+  document.getElementById('bR').onclick = function () { play(1); };
+  document.getElementById('bRetry').onclick = function () { load(li); };
+  document.getElementById('bStats').onclick = showStats;
+  svg.addEventListener('click', function (e) {
+    var r = svg.getBoundingClientRect();
+    play(e.clientX - r.left > r.width / 2 ? 1 : -1);
+  });
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowRight') play(1);
+    else if (e.key === 'ArrowLeft') play(-1);
+    else if (e.key === 'r' || e.key === 'R') load(li);
+  });
+
+  window.__fw = { get state() { return { li: li, S: S, D: D, L: L, busy: busy, over: over }; }, play: play, load: load };
+  load(0);
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
