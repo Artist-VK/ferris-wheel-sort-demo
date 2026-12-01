@@ -3,50 +3,77 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>Ferris Wheel Sort - grey-box demo</title>
+<title>Ferris Wheel Sort</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap">
 <style>
+  /* Night carnival: deep violet sky, warm bulb gold for everything you can press. */
+  :root { --ink: #fff7e8; --dim: #cfc4ee; --gold: #ffc94a; --gold-d: #c9791a; --panel: rgba(255, 255, 255, .09);
+    --line: rgba(255, 255, 255, .2); color-scheme: dark; }
   html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: manipulation;
-    background: #14161f; color: #e8e8ee;
-    font-family: system-ui, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+    background: #1b1242; color: var(--ink);
+    font-family: "Fredoka", system-ui, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { background:
+    radial-gradient(1.6px 1.6px at 8% 12%, #fff 50%, transparent 52%), radial-gradient(1.2px 1.2px at 22% 31%, #fff 50%, transparent 52%),
+    radial-gradient(1.8px 1.8px at 37% 9%, #ffe9a8 50%, transparent 52%), radial-gradient(1.2px 1.2px at 51% 24%, #fff 50%, transparent 52%),
+    radial-gradient(1.6px 1.6px at 66% 13%, #fff 50%, transparent 52%), radial-gradient(1.2px 1.2px at 79% 28%, #ffe9a8 50%, transparent 52%),
+    radial-gradient(1.8px 1.8px at 91% 8%, #fff 50%, transparent 52%), radial-gradient(1.2px 1.2px at 14% 47%, #fff 50%, transparent 52%),
+    radial-gradient(1.4px 1.4px at 88% 44%, #fff 50%, transparent 52%), radial-gradient(1.2px 1.2px at 60% 40%, #fff 50%, transparent 52%),
+    radial-gradient(95% 38% at 50% 104%, rgba(255, 128, 96, .5), transparent 72%),
+    linear-gradient(180deg, #140c38 0%, #2a1a63 55%, #54297a 100%); }
   #app { max-width: 560px; margin: 0 auto; height: 100%; height: 100dvh; box-sizing: border-box; display: flex; flex-direction: column;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-  #hud { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; font-size: 16px; }
-  #moves b { font-size: 24px; }
-  #moves.low b { color: #ff6b6b; }
-  button { font: inherit; color: inherit; background: #2a2d3d; border: 1px solid #3d4157; border-radius: 10px;
-    padding: 8px 12px; cursor: pointer; }
-  button:active { background: #363a50; }
+  #hud { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; font-size: 15px; }
+  #lvl { background: var(--panel); border: 1px solid var(--line); padding: 6px 12px; border-radius: 999px; font-weight: 500; white-space: nowrap; }
+  #moves { display: flex; align-items: baseline; gap: 6px; background: var(--panel); border: 1px solid var(--line);
+    padding: 3px 14px; border-radius: 999px; }
+  #moves b { font-size: 24px; font-weight: 600; color: var(--gold); font-variant-numeric: tabular-nums; }
+  #moves.low b { color: #ff7b7b; }
+  button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 999px;
+    padding: 7px 12px; cursor: pointer; }
+  button:active { background: rgba(255, 255, 255, .2); }
+  button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
   #stage { flex: 1; min-height: 0; position: relative; }
   svg { width: 100%; height: 100%; display: block; touch-action: manipulation; user-select: none; }
-  #hint { min-height: 40px; text-align: center; padding: 0 16px; font-size: 14px; color: #aab0c8; }
-  #ctl { display: flex; gap: 12px; padding: 8px 14px; }
-  #ctl button { flex: 1; font-size: 34px; padding: 14px 0; min-height: 64px; }
-  #lv { display: flex; gap: 4px; justify-content: center; padding: 0 10px 10px; }
-  #lv button { flex: 1 1 0; min-width: 0; max-width: 44px; padding: 8px 0; font-size: 13px; }
-  #lv button.cur { border-color: #fff; }
-  #lv button.done { background: #234a2c; }
-  #ov { position: absolute; inset: 0; background: rgba(10, 11, 18, .86); display: none; align-items: center;
+  #hint { min-height: 40px; text-align: center; padding: 0 16px; font-size: 15px; color: var(--dim); }
+  #ctl { display: flex; gap: 14px; padding: 8px 14px 16px; }
+  #ctl button { flex: 1; font-size: 36px; line-height: 1; font-weight: 600; padding: 12px 0; min-height: 66px; border: 0; border-radius: 20px;
+    color: #4a2a05; background: linear-gradient(180deg, #ffe08a, #ffb53d);
+    box-shadow: 0 6px 0 var(--gold-d), 0 12px 18px rgba(0, 0, 0, .35); transition: transform .06s, box-shadow .06s; }
+  #ctl button:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--gold-d), 0 4px 8px rgba(0, 0, 0, .35); }
+  #lv { display: flex; gap: 5px; justify-content: center; padding: 0 10px 10px; }
+  #lv button { flex: 1 1 0; min-width: 0; max-width: 44px; padding: 7px 0; font-size: 13px; background: transparent; }
+  #lv button.done { background: #2f8f55; border-color: #6fd893; }
+  #lv button.cur { border-color: var(--gold); color: var(--gold); font-weight: 600; }
+  #ov { position: absolute; inset: 0; background: rgba(12, 7, 36, .8); display: none; align-items: center;
     justify-content: center; text-align: center; overflow: auto; }
   #ov.on { display: flex; }
-  #ov .card { padding: 20px; max-width: 420px; }
-  #ov h2 { margin: 0 0 8px; font-size: 26px; font-weight: 600; }
-  #ov p { margin: 6px 0 16px; color: #c5c9dc; }
+  #ov .card { padding: 24px 22px; margin: 16px; max-width: 400px; border-radius: 24px; border: 1px solid var(--line);
+    background: linear-gradient(180deg, #3d2787, #2a1a63); box-shadow: 0 20px 50px rgba(0, 0, 0, .5); }
+  #ov h2 { margin: 0 0 8px; font-size: 28px; font-weight: 600; text-wrap: balance; }
+  #ov p { margin: 6px 0 18px; color: var(--dim); }
   #ov .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
-  #ov button.primary { background: #3b6cf0; border-color: #5a85ff; }
-  table { border-collapse: collapse; margin: 0 auto 14px; font-size: 13px; }
-  th, td { padding: 3px 8px; border-bottom: 1px solid #2c3042; text-align: right; }
-  .stars { font-size: 30px; letter-spacing: 4px; color: #f5c542; }
+  #ov button { padding: 11px 18px; font-weight: 500; }
+  #ov button.primary { border: 0; color: #4a2a05; background: linear-gradient(180deg, #ffe08a, #ffb53d); box-shadow: 0 4px 0 var(--gold-d); }
+  table { border-collapse: collapse; margin: 0 auto 14px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 3px 8px; border-bottom: 1px solid var(--line); text-align: right; }
+  @keyframes pop { 0% { transform: scale(.3); opacity: 0; } 70% { transform: scale(1.15); } 100% { transform: scale(1); opacity: 1; } }
+  .stars { font-size: 44px; letter-spacing: 6px; color: var(--gold); text-shadow: 0 0 18px rgba(255, 201, 74, .7); animation: pop .45s ease-out; }
   /* tutorial (levels 1-2) */
-  #hint.tut { min-height: 58px; font-size: 16px; line-height: 1.35; color: #fff; }
-  @keyframes glow { 0%, 100% { box-shadow: 0 0 0 3px rgba(255, 213, 74, .95), 0 0 10px rgba(255, 213, 74, .5); }
-                    50% { box-shadow: 0 0 0 3px rgba(255, 213, 74, .95), 0 0 30px rgba(255, 213, 74, .95); } }
+  #hint.tut { min-height: 58px; font-size: 17px; line-height: 1.35; color: #fff; }
+  @keyframes glow { 0%, 100% { box-shadow: 0 6px 0 var(--gold-d), 0 0 0 4px #fff, 0 0 12px 4px rgba(255, 233, 168, .5); }
+                    50% { box-shadow: 0 6px 0 var(--gold-d), 0 0 0 4px #fff, 0 0 30px 10px rgba(255, 233, 168, .95); } }
   @keyframes bob { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, 9px); } }
   @keyframes blink { 50% { opacity: .35; } }
-  #ctl button.glow { position: relative; border-color: #ffd54a; background: #3b3a2a; animation: glow 1s ease-in-out infinite; }
-  #ctl button.glow::after { content: "\1F447"; position: absolute; left: 50%; top: -40px; font-size: 30px;
+  #ctl button.glow { position: relative; animation: glow 1s ease-in-out infinite; }
+  #ctl button.glow::after { content: "\1F447"; position: absolute; left: 50%; top: -42px; font-size: 30px;
     animation: bob .8s ease-in-out infinite; pointer-events: none; }
-  #moves.glow b { color: #ffd54a; animation: blink .8s ease-in-out infinite; }
-  @media (max-width: 380px) { #hud { font-size: 14px; padding: 8px 10px; } #hud button { padding: 7px 9px; } #hint { font-size: 13px; } }
+  #moves.glow { border-color: var(--gold); }
+  #moves.glow b { animation: blink .8s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce) { #ctl button.glow, #ctl button.glow::after, #moves.glow b, .stars { animation: none; } }
+  @media (max-width: 380px) { #hud { font-size: 13px; padding: 8px 10px; gap: 5px; } #hud button { padding: 6px 9px; } #lvl { padding: 6px 9px; }
+    #hint { font-size: 14px; } #hint.tut { font-size: 15px; } }
   /* Phone held sideways: spin buttons move to the left and right of the wheel. */
   @media (orientation: landscape) and (max-height: 520px) {
     #app { max-width: none; display: grid; grid-template-columns: 110px 1fr 110px; grid-template-rows: auto auto 1fr;
@@ -56,7 +83,7 @@
     #ctl button.glow::after { top: 10px; }
     #stage { grid-area: stage; }
     #ctl { display: contents; }
-    #bL { grid-area: l; margin: 8px; } #bR { grid-area: r; margin: 8px; }
+    #bL { grid-area: l; margin: 8px 8px 14px; } #bR { grid-area: r; margin: 8px 8px 14px; }
     #lv { display: none; }
   }
 </style>
@@ -84,13 +111,16 @@
 <script>
 (function () {
   var LEVELS = window.FW_LEVELS, FW = window.FW;
-  var COLORS = ['#E5484D', '#3B82F6', '#F5A524', '#46A758', '#8E6CF0'];
+  var COLORS = ['#EF5A5F', '#4A90F7', '#F7B02E', '#4DB866', '#9B7BF5'];
+  var DARK = ['#A82A30', '#1F5BC4', '#B9720C', '#2C7A3C', '#5F41C2'];     // roof and outline of each cabin
+  var LIGHT = ['#ff9da1', '#9cc3ff', '#ffd27a', '#95e3a4', '#c9b5ff'];    // readable on the dark sky, for text
+  var HANG = 13;                                                          // cabins hang a little below the rim
   var HINTS = {
     2: 'Two platforms now. One good spin can board riders on both.',
     5: 'New: a full cabin leaves and the NEXT color takes its place. Plan which cabin you fill.',
     7: 'Bigger wheel, three platforms.'
   };
-  var CX = 240, CY = 300, R = 105, Q0 = 49, QS = 21, VB = { x: 0, y: 0 };
+  var CX = 240, CY = 300, R = 105, Q0 = 57, QS = 21, VB = { x: 0, y: 0 };
   var svg = document.getElementById('svg'), ov = document.getElementById('ov'), card = document.getElementById('card');
 
   var li = 0, L, S, D, busy = false, over = false, tweens = [], fx = [], fliers = [], t0 = 0;
@@ -113,6 +143,7 @@
     var a = Math.PI / 2 + slot * 2 * Math.PI / L.n;
     return { x: CX + rad * Math.cos(a), y: CY + rad * Math.sin(a) };
   }
+  function cab(i) { var q = pos(i + D.rot, R); return { x: q.x, y: q.y + HANG }; }
   function f(n) { return n.toFixed(1); }
   // Each color also has its own shape, so the game does not depend on color vision.
   function shape(k, x, y, r, fill, extra) {
@@ -136,7 +167,7 @@
     });
     half += 10;
     top -= (L.next && L.next.length) ? 42 : 10;
-    VB = { x: CX - half, y: top };
+    VB = { x: CX - half, y: top, w: half * 2, h: bot + 10 - top };
     svg.setAttribute('viewBox', f(VB.x) + ' ' + f(VB.y) + ' ' + f(half * 2) + ' ' + f(bot + 10 - top));
   }
 
@@ -148,50 +179,72 @@
       tw.fn(t);
       if (t >= 1) { tweens.splice(i, 1); tw.done(); }
     }
-    h += '<circle cx="' + CX + '" cy="' + CY + '" r="' + R + '" fill="none" stroke="#3a3e55" stroke-width="5"/>';
-    for (i = 0; i < L.n; i++) { c = pos(i + D.rot, R); h += '<line x1="' + CX + '" y1="' + CY + '" x2="' + f(c.x) + '" y2="' + f(c.y) + '" stroke="#3a3e55" stroke-width="2"/>'; }
-    h += '<circle cx="' + CX + '" cy="' + CY + '" r="13" fill="#4a4f6b"/>';
+    // --- wheel: legs, rim, spokes, twinkling bulbs, hub
+    var by = VB.y + VB.h + 30, tick = Math.floor(now / 450);
+    h += '<path d="M' + CX + ' ' + CY + 'L' + (CX - 96) + ' ' + f(by) + 'M' + CX + ' ' + CY + 'L' + (CX + 96) + ' ' + f(by) + '" stroke="#150c3a" stroke-width="10" stroke-linecap="round" fill="none"/>';
+    h += '<circle cx="' + CX + '" cy="' + CY + '" r="' + R + '" fill="none" stroke="#9483e0" stroke-width="5"/>';
+    h += '<circle cx="' + CX + '" cy="' + CY + '" r="' + (R - 14) + '" fill="none" stroke="#6f5fc4" stroke-width="2"/>';
+    for (i = 0; i < L.n; i++) { c = pos(i + D.rot, R); h += '<line x1="' + CX + '" y1="' + CY + '" x2="' + f(c.x) + '" y2="' + f(c.y) + '" stroke="#6f5fc4" stroke-width="2.5"/>'; }
+    for (i = 0; i < 24; i++) {
+      c = pos(i * L.n / 24 + D.rot, R);
+      var on = (tick + i) % 2 === 0;
+      h += '<circle cx="' + f(c.x) + '" cy="' + f(c.y) + '" r="' + (on ? 3.6 : 2.6) + '" fill="' + (on ? '#fff0b8' : '#ff8fb1') + '"/>';
+    }
+    h += '<circle cx="' + CX + '" cy="' + CY + '" r="17" fill="#ffc94a" stroke="#c9791a" stroke-width="3"/><circle cx="' + CX + '" cy="' + CY + '" r="6" fill="#fff3cf"/>';
 
+    // --- platforms: a soft lane, the boarding spot, and the waiting riders
     for (p = 0; p < L.platforms.length; p++) {
-      var P = L.platforms[p], front = pos(P.slot, R + Q0);
-      h += '<circle cx="' + f(front.x) + '" cy="' + f(front.y) + '" r="15" fill="none" stroke="#6b7090" stroke-width="1.5" stroke-dasharray="4 3"/>';
+      var P = L.platforms[p], front = pos(P.slot, R + Q0), left = P.queue.length - D.q[p];
+      if (left > 0) {
+        var end = pos(P.slot, R + Q0 + QS * (left - 1));
+        h += '<line x1="' + f(front.x) + '" y1="' + f(front.y) + '" x2="' + f(end.x) + '" y2="' + f(end.y) + '" stroke="rgba(255,255,255,.1)" stroke-width="26" stroke-linecap="round"/>';
+      }
+      h += '<circle cx="' + f(front.x) + '" cy="' + f(front.y) + '" r="15" fill="rgba(255,255,255,.08)" stroke="rgba(255,255,255,.6)" stroke-width="1.5" stroke-dasharray="4 3"/>';
       for (var k = D.q[p]; k < P.queue.length; k++) {
         var j = k - D.q[p], pt = pos(P.slot, R + Q0 + QS * j);
-        h += shape(P.queue[k], pt.x, pt.y, j === 0 ? 10.5 : 8.5, COLORS[P.queue[k]], j === 0 ? 'stroke="#fff" stroke-width="1.5"' : 'opacity=".85"');
+        h += shape(P.queue[k], pt.x, pt.y, j === 0 ? 10.5 : 8.5, COLORS[P.queue[k]], j === 0 ? 'stroke="#fff" stroke-width="2"' : 'stroke="rgba(15,8,45,.65)" stroke-width="1.5"');
       }
     }
+
+    // --- cabins: roof, body, a window with three seats, and the color's shape
     for (i = 0; i < L.n; i++) {
-      c = pos(i + D.rot, R);
-      h += '<rect x="' + f(c.x - 23) + '" y="' + f(c.y - 20) + '" width="46" height="40" rx="9" fill="' + COLORS[D.cab[i]] + '" stroke="#0b0c12" stroke-width="2"/>';
-      h += shape(D.cab[i], c.x, c.y - 7, 6, '#fff', 'opacity=".95"');
+      c = cab(i);
+      var k2 = D.cab[i];
+      h += '<rect x="' + f(c.x - 25) + '" y="' + f(c.y - 22) + '" width="50" height="13" rx="6" fill="' + DARK[k2] + '"/>';
+      h += '<rect x="' + f(c.x - 22) + '" y="' + f(c.y - 16) + '" width="44" height="35" rx="9" fill="' + COLORS[k2] + '" stroke="' + DARK[k2] + '" stroke-width="2"/>';
+      h += '<rect x="' + f(c.x - 17) + '" y="' + f(c.y - 11) + '" width="34" height="14" rx="5" fill="rgba(18,10,51,.62)"/>';
       for (var s = 0; s < L.cap; s++) {
-        h += '<circle cx="' + f(c.x + (s - (L.cap - 1) / 2) * 12) + '" cy="' + f(c.y + 10) + '" r="4" fill="' + (s < D.cnt[i] ? '#fff' : 'rgba(0,0,0,.35)') + '"/>';
+        h += '<circle cx="' + f(c.x + (s - (L.cap - 1) / 2) * 11) + '" cy="' + f(c.y - 4) + '" r="3.9" fill="' + (s < D.cnt[i] ? '#fff' : 'rgba(255,255,255,.16)') + '"/>';
       }
+      h += shape(k2, c.x, c.y + 10.5, 5, '#fff');
     }
     if (tut && !busy) {
       var pu = 3 + 2.5 * Math.sin(now / 160), fr = pos(tut.slot, R + Q0);
-      c = pos(tut.cab + D.rot, R);
-      h += '<rect x="' + f(c.x - 27 - pu) + '" y="' + f(c.y - 24 - pu) + '" width="' + f(54 + 2 * pu) + '" height="' + f(48 + 2 * pu) + '" rx="13" fill="none" stroke="#ffd54a" stroke-width="3"/>';
-      h += '<circle cx="' + f(fr.x) + '" cy="' + f(fr.y) + '" r="' + f(16 + pu) + '" fill="none" stroke="#ffd54a" stroke-width="2.5"/>';
+      c = cab(tut.cab);
+      h += '<rect x="' + f(c.x - 29 - pu) + '" y="' + f(c.y - 26 - pu) + '" width="' + f(58 + 2 * pu) + '" height="' + f(50 + 2 * pu) + '" rx="14" fill="none" stroke="#fff" stroke-width="3"/>';
+      h += '<circle cx="' + f(fr.x) + '" cy="' + f(fr.y) + '" r="' + f(16 + pu) + '" fill="none" stroke="#fff" stroke-width="2.5"/>';
     }
-    for (i = 0; i < fliers.length; i++) h += shape(fliers[i].color, fliers[i].x, fliers[i].y, 10, COLORS[fliers[i].color], 'stroke="#fff" stroke-width="1.5"');
+    for (i = 0; i < fliers.length; i++) h += shape(fliers[i].color, fliers[i].x, fliers[i].y, 10, COLORS[fliers[i].color], 'stroke="#fff" stroke-width="2"');
+
+    // --- fireworks when a cabin fills (and on a win)
     for (i = fx.length - 1; i >= 0; i--) {
-      var age = (now - fx[i].t0) / 480;
+      var age = (now - fx[i].t0) / 620;
       if (age >= 1) { fx.splice(i, 1); continue; }
-      h += '<circle cx="' + f(fx[i].x) + '" cy="' + f(fx[i].y) + '" r="' + f(22 + age * 34) + '" fill="none" stroke="' + fx[i].color + '" stroke-width="' + f(5 * (1 - age)) + '" opacity="' + f(1 - age) + '"/>';
-      for (var d = 0; d < 8; d++) {
-        var a = d * Math.PI / 4, rr = 18 + age * 46;
-        h += '<circle cx="' + f(fx[i].x + rr * Math.cos(a)) + '" cy="' + f(fx[i].y + rr * Math.sin(a)) + '" r="3" fill="#fff" opacity="' + f(1 - age) + '"/>';
+      var out = 1 - Math.pow(1 - age, 3);
+      h += '<circle cx="' + f(fx[i].x) + '" cy="' + f(fx[i].y) + '" r="' + f(18 + out * 30) + '" fill="none" stroke="' + fx[i].color + '" stroke-width="' + f(5 * (1 - age)) + '" opacity="' + f(1 - age) + '"/>';
+      for (var d = 0; d < 12; d++) {
+        var a = d * Math.PI / 6, rr = 14 + out * (d % 2 ? 58 : 40);
+        h += '<circle cx="' + f(fx[i].x + rr * Math.cos(a)) + '" cy="' + f(fx[i].y + rr * Math.sin(a) + age * age * 14) + '" r="' + (d % 2 ? 3 : 2.2) + '" fill="' + (d % 2 ? '#fff0b8' : fx[i].color) + '" opacity="' + f(1 - age) + '"/>';
       }
     }
     if (L.next && L.next.length) {
       var nx0 = VB.x + 10, ny0 = VB.y + 8;
-      h += '<text x="' + f(nx0) + '" y="' + f(ny0 + 16) + '" fill="#aab0c8" font-size="13">NEXT</text>';
+      h += '<text x="' + f(nx0) + '" y="' + f(ny0 + 16) + '" fill="#cfc4ee" font-size="13" font-weight="500">NEXT</text>';
       for (i = D.nx; i < L.next.length; i++) {
         var x = nx0 + 46 + (i - D.nx) * 30;
-        h += '<rect x="' + f(x) + '" y="' + f(ny0 + 1) + '" width="24" height="20" rx="5" fill="' + COLORS[L.next[i]] + '"/>' + shape(L.next[i], x + 12, ny0 + 11, 4.5, '#fff');
+        h += '<rect x="' + f(x) + '" y="' + f(ny0 + 1) + '" width="24" height="20" rx="6" fill="' + COLORS[L.next[i]] + '" stroke="' + DARK[L.next[i]] + '" stroke-width="1.5"/>' + shape(L.next[i], x + 12, ny0 + 11, 4.5, '#fff');
       }
-      if (D.nx >= L.next.length) h += '<text x="' + f(nx0 + 46) + '" y="' + f(ny0 + 16) + '" fill="#6b7090" font-size="13">none left</text>';
+      if (D.nx >= L.next.length) h += '<text x="' + f(nx0 + 46) + '" y="' + f(ny0 + 16) + '" fill="#9a8fc4" font-size="13">none left</text>';
     }
     svg.innerHTML = h;
     requestAnimationFrame(draw);
@@ -224,7 +277,7 @@
   // Soft guidance: the solver's best spin glows and the matching cabin is ringed, but both buttons still work.
   var NAMES = ['red', 'blue', 'yellow', 'green', 'purple'];
   var tut = null, tutNote = '';
-  function cname(k) { return '<b style="color:' + COLORS[k] + '">' + NAMES[k] + '</b>'; }
+  function cname(k) { return '<b style="color:' + LIGHT[k] + '">' + NAMES[k] + '</b>'; }
   function bestDir() {
     var cur = FW.solve(L, S), dirs = [1, -1];
     for (var i = 0; i < 2; i++) {
@@ -289,13 +342,13 @@
       if (e.t === 'board') {
         var a = pos(L.platforms[e.p].slot, R + Q0), fl = { color: e.color, x: a.x, y: a.y };
         D.q[e.p]++; fliers.push(fl);
-        await tween(130, function (t) { var b = pos(e.c + D.rot, R); fl.x = a.x + (b.x - a.x) * t; fl.y = a.y + (b.y - a.y) * t; });
+        await tween(130, function (t) { var b = cab(e.c); fl.x = a.x + (b.x - a.x) * t; fl.y = a.y + (b.y - a.y) * t; });
         fliers.splice(fliers.indexOf(fl), 1);
         D.cnt[e.c]++;
         buzz(8);
       } else {
         await sleep(110);
-        var c = pos(e.c + D.rot, R);
+        var c = cab(e.c);
         fx.push({ x: c.x, y: c.y, color: COLORS[e.from], t0: performance.now() });
         D.cnt[e.c] = 0; D.cab[e.c] = e.to; D.nx = e.nx;
         buzz(30);
@@ -312,9 +365,15 @@
     over = true;
     var sec = Math.round((performance.now() - t0) / 1000);
     rec('wins', { moves: S.moves, sec: sec });
-    var stars = S.moves <= L.par ? 3 : S.moves <= L.par + Math.ceil((L.limit - L.par) / 2) ? 2 : 1;
-    var last = li === LEVELS.length - 1;
+    var last = li === LEVELS.length - 1, mine = S;
     hud();
+    for (var k = 0; k < 6; k++) setTimeout(function (k) {
+      if (S === mine) fx.push({ x: VB.x + VB.w * (.15 + .7 * Math.random()), y: VB.y + VB.h * (.12 + .5 * Math.random()), color: COLORS[k % 5], t0: performance.now() });
+    }, k * 110, k);
+    setTimeout(function () { if (S === mine) winCard(last); }, 700);
+  }
+  function winCard(last) {
+    var stars = S.moves <= L.par ? 3 : S.moves <= L.par + Math.ceil((L.limit - L.par) / 2) ? 2 : 1;
     show('<div class="stars">' + '★'.repeat(stars) + '<span style="opacity:.25">' + '★'.repeat(3 - stars) + '</span></div>' +
       '<h2>' + (last ? 'All 10 levels done!' : li === 1 ? 'Tutorial done!' : 'Level clear!') + '</h2>' +
       '<p>You used ' + S.moves + ' moves. Fewest possible: ' + L.par + '.</p><div class="row">' +
