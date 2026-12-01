@@ -42,8 +42,9 @@
     color: #4a2a05; background: linear-gradient(180deg, #ffe08a, #ffb53d);
     box-shadow: 0 6px 0 var(--gold-d), 0 12px 18px rgba(0, 0, 0, .35); transition: transform .06s, box-shadow .06s; }
   #ctl button:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--gold-d), 0 4px 8px rgba(0, 0, 0, .35); }
-  #lv { display: flex; gap: 5px; justify-content: center; padding: 0 10px 10px; }
-  #lv button { flex: 1 1 0; min-width: 0; max-width: 44px; padding: 7px 0; font-size: 13px; background: transparent; }
+  #lv { display: flex; gap: 5px; padding: 0 10px 10px; overflow-x: auto; scrollbar-width: none; }
+  #lv::-webkit-scrollbar { display: none; }
+  #lv button { flex: 0 0 38px; padding: 7px 0; font-size: 13px; background: transparent; }
   #lv button.done { background: #2f8f55; border-color: #6fd893; }
   #lv button.cur { border-color: var(--gold); color: var(--gold); font-weight: 600; }
   #ov { position: absolute; inset: 0; background: rgba(12, 7, 36, .8); display: none; align-items: center;
@@ -118,7 +119,12 @@
   var HINTS = {
     2: 'Two platforms now. One good spin can board riders on both.',
     5: 'New: a full cabin leaves and the NEXT color takes its place. Plan which cabin you fill.',
-    7: 'Bigger wheel, three platforms.'
+    7: 'Bigger wheel, three platforms.',
+    10: 'Four platforms. Look for a spin that boards two at once.',
+    15: 'Small cabins: only 2 seats, so they fill and change color fast.',
+    20: 'The big wheel: 10 cabins. Plan a few spins ahead.',
+    25: 'Big cabins: 4 seats, so colors stay longer.',
+    26: 'Final stretch. Every move counts.'
   };
   var CX = 240, CY = 300, R = 105, Q0 = 57, QS = 21, VB = { x: 0, y: 0 };
   var svg = document.getElementById('svg'), ov = document.getElementById('ov'), card = document.getElementById('card');
@@ -214,7 +220,7 @@
       h += '<rect x="' + f(c.x - 22) + '" y="' + f(c.y - 16) + '" width="44" height="35" rx="9" fill="' + COLORS[k2] + '" stroke="' + DARK[k2] + '" stroke-width="2"/>';
       h += '<rect x="' + f(c.x - 17) + '" y="' + f(c.y - 11) + '" width="34" height="14" rx="5" fill="rgba(18,10,51,.62)"/>';
       for (var s = 0; s < L.cap; s++) {
-        h += '<circle cx="' + f(c.x + (s - (L.cap - 1) / 2) * 11) + '" cy="' + f(c.y - 4) + '" r="3.9" fill="' + (s < D.cnt[i] ? '#fff' : 'rgba(255,255,255,.16)') + '"/>';
+        h += '<circle cx="' + f(c.x + (s - (L.cap - 1) / 2) * Math.min(11, 26 / Math.max(1, L.cap - 1))) + '" cy="' + f(c.y - 4) + '" r="3.9" fill="' + (s < D.cnt[i] ? '#fff' : 'rgba(255,255,255,.16)') + '"/>';
       }
       h += shape(k2, c.x, c.y + 10.5, 5, '#fff');
     }
@@ -269,6 +275,8 @@
       b.onclick = function () { load(i); };
       box.appendChild(b);
     });
+    var cur = box.querySelector('.cur');                       // keep the current level in view in the strip
+    if (cur) box.scrollLeft = cur.offsetLeft - box.offsetLeft - box.clientWidth / 2 + cur.offsetWidth / 2;
   }
   function show(html) { card.innerHTML = html; ov.classList.add('on'); }
   function hide() { ov.classList.remove('on'); }
@@ -331,7 +339,7 @@
     if (busy || over) return;
     busy = true; clearGuide();
     var ev = FW.move(L, S, dir), from = D.rot, me = L;
-    tutNote = ev.some(function (e) { return e.t === 'full'; }) ? 'Full! 3 riders fill a cabin and it lifts off.'
+    tutNote = ev.some(function (e) { return e.t === 'full'; }) ? 'Full! ' + L.cap + ' riders fill a cabin and it lifts off.'
             : ev.length ? 'Same color, so the rider hops on.' : 'No match there, keep going.';
     hud();
     await tween(190, function (t) { D.rot = from + dir * ease(t); });
@@ -358,7 +366,6 @@
     if (L !== me) return;
     if (FW.won(L, S)) return win();
     if (S.moves >= L.limit) return fail('Out of moves', 'outOfMoves');
-    if (FW.solve(L, S) === -1) return fail('Stuck: the colors left on the wheel cannot finish this', 'stuck');
     busy = false; guide();
   }
   function win() {
@@ -375,7 +382,7 @@
   function winCard(last) {
     var stars = S.moves <= L.par ? 3 : S.moves <= L.par + Math.ceil((L.limit - L.par) / 2) ? 2 : 1;
     show('<div class="stars">' + '★'.repeat(stars) + '<span style="opacity:.25">' + '★'.repeat(3 - stars) + '</span></div>' +
-      '<h2>' + (last ? 'All 10 levels done!' : li === 1 ? 'Tutorial done!' : 'Level clear!') + '</h2>' +
+      '<h2>' + (last ? 'All ' + LEVELS.length + ' levels done!' : li === 1 ? 'Tutorial done!' : 'Level clear!') + '</h2>' +
       '<p>You used ' + S.moves + ' moves. Fewest possible: ' + L.par + '.</p><div class="row">' +
       '<button id="oRetry">Replay</button>' +
       (last ? '<button class="primary" id="oStats">See stats</button>' : '<button class="primary" id="oNext">Next level</button>') + '</div>');
