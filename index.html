@@ -118,7 +118,7 @@
   var HANG = 13;                                                          // cabins hang a little below the rim
   var HINTS = {
     2: 'Two platforms now. One good spin can board riders on both.',
-    5: 'New: when a cabin fills up, it comes back in the first NEXT CABINS color. A small tag on a cabin shows what it will become.',
+    5: 'New: when a cabin fills up, the first NEXT CABINS color flies in and takes its place.',
     7: 'Bigger wheel, three platforms.',
     10: 'Four platforms. Look for a spin that boards two at once.',
     15: 'Small cabins: only 2 seats, so they fill and change color fast.',
@@ -177,19 +177,6 @@
     svg.setAttribute('viewBox', f(VB.x) + ' ' + f(VB.y) + ' ' + f(half * 2) + ' ' + f(bot + 10 - top));
   }
 
-  // Will this cabin take the next color when it fills? (Same rule as logic.js: never if riders
-  // still need this color and no other cabin has it.)
-  function willChange(i) {
-    if (!L.next || D.nx >= L.next.length) return false;
-    var col = D.cab[i], j, p, k, waiting = 0;
-    for (j = 0; j < L.n; j++) if (j !== i && D.cab[j] === col) return true;
-    for (p = 0; p < L.platforms.length; p++) {
-      var q = L.platforms[p].queue;
-      for (k = D.q[p]; k < q.length; k++) if (q[k] === col) waiting++;
-    }
-    return waiting <= 1;                 // the one rider who fills it is the last of that color
-  }
-
   // ---------- drawing ----------
   function draw(now) {
     var h = '', i, p, c;
@@ -236,11 +223,6 @@
         h += '<circle cx="' + f(c.x + (s - (L.cap - 1) / 2) * Math.min(11, 26 / Math.max(1, L.cap - 1))) + '" cy="' + f(c.y - 4) + '" r="3.9" fill="' + (s < D.cnt[i] ? '#fff' : 'rgba(255,255,255,.16)') + '"/>';
       }
       h += shape(k2, c.x, c.y + 10.5, 5, '#fff');
-      // one rider short of full: a small tag shows the color this cabin will turn into
-      if (!over && D.cnt[i] === L.cap - 1 && willChange(i)) {
-        var nk = L.next[D.nx];
-        h += '<rect x="' + f(c.x + 11) + '" y="' + f(c.y - 33) + '" width="20" height="17" rx="5" fill="' + COLORS[nk] + '" stroke="#fff" stroke-width="2"/>' + shape(nk, c.x + 21, c.y - 24.5, 4, '#fff');
-      }
     }
     if (tut && !busy) {
       var pu = 3 + 2.5 * Math.sin(now / 160), fr = pos(tut.slot, R + Q0);
@@ -248,7 +230,11 @@
       h += '<rect x="' + f(c.x - 29 - pu) + '" y="' + f(c.y - 26 - pu) + '" width="' + f(58 + 2 * pu) + '" height="' + f(50 + 2 * pu) + '" rx="14" fill="none" stroke="#fff" stroke-width="3"/>';
       h += '<circle cx="' + f(fr.x) + '" cy="' + f(fr.y) + '" r="' + f(16 + pu) + '" fill="none" stroke="#fff" stroke-width="2.5"/>';
     }
-    for (i = 0; i < fliers.length; i++) h += shape(fliers[i].color, fliers[i].x, fliers[i].y, 10, COLORS[fliers[i].color], 'stroke="#fff" stroke-width="2"');
+    for (i = 0; i < fliers.length; i++) {
+      var fl = fliers[i];
+      if (fl.chip) h += '<rect x="' + f(fl.x - 14) + '" y="' + f(fl.y - 12) + '" width="28" height="24" rx="7" fill="' + COLORS[fl.color] + '" stroke="#fff" stroke-width="2.5"/>' + shape(fl.color, fl.x, fl.y, 5.5, '#fff');
+      else h += shape(fl.color, fl.x, fl.y, 10, COLORS[fl.color], 'stroke="#fff" stroke-width="2"');
+    }
 
     // --- fireworks when a cabin fills (and on a win)
     for (i = fx.length - 1; i >= 0; i--) {
@@ -383,8 +369,17 @@
         await sleep(110);
         var c = cab(e.c);
         fx.push({ x: c.x, y: c.y, color: COLORS[e.from], t0: performance.now() });
-        D.cnt[e.c] = 0; D.cab[e.c] = e.to; D.nx = e.nx;
+        D.cnt[e.c] = 0;
         buzz(30);
+        if (e.nx > D.nx) {                                  // a NEXT CABINS color was used: fly it from the strip to this cabin
+          var from0 = { x: VB.x + 10 + 98 + 12, y: VB.y + 8 + 11 }, chip = { chip: true, color: e.to, x: from0.x, y: from0.y };
+          await sleep(160);
+          D.nx = e.nx; fliers.push(chip);
+          await tween(380, function (t) { var b = cab(e.c), k = ease(t); chip.x = from0.x + (b.x - from0.x) * k; chip.y = from0.y + (b.y - from0.y) * k; });
+          fliers.splice(fliers.indexOf(chip), 1);
+          fx.push({ x: cab(e.c).x, y: cab(e.c).y, color: COLORS[e.to], t0: performance.now() });
+        }
+        D.cab[e.c] = e.to;
         await sleep(170);
       }
     }
