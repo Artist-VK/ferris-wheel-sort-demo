@@ -118,7 +118,7 @@
   var HANG = 13;                                                          // cabins hang a little below the rim
   var HINTS = {
     2: 'Two platforms now. One good spin can board riders on both.',
-    5: 'New: a full cabin leaves and the NEXT color takes its place. Plan which cabin you fill.',
+    5: 'New: a full cabin leaves and a NEXT CABIN color takes its place. You only need to board every rider.',
     7: 'Bigger wheel, three platforms.',
     10: 'Four platforms. Look for a spin that boards two at once.',
     15: 'Small cabins: only 2 seats, so they fill and change color fast.',
@@ -172,7 +172,7 @@
       top = Math.min(top, e.y); bot = Math.max(bot, e.y);
     });
     half += 10;
-    top -= (L.next && L.next.length) ? 42 : 10;
+    top -= 42;
     VB = { x: CX - half, y: top, w: half * 2, h: bot + 10 - top };
     svg.setAttribute('viewBox', f(VB.x) + ' ' + f(VB.y) + ' ' + f(half * 2) + ' ' + f(bot + 10 - top));
   }
@@ -243,14 +243,21 @@
         h += '<circle cx="' + f(fx[i].x + rr * Math.cos(a)) + '" cy="' + f(fx[i].y + rr * Math.sin(a) + age * age * 14) + '" r="' + (d % 2 ? 3 : 2.2) + '" fill="' + (d % 2 ? '#fff0b8' : fx[i].color) + '" opacity="' + f(1 - age) + '"/>';
       }
     }
-    if (L.next && L.next.length) {
+    // --- the goal: riders still waiting (the level is won when this reaches 0)
+    var waiting = 0;
+    for (p = 0; p < L.platforms.length; p++) waiting += L.platforms[p].queue.length - D.q[p];
+    h += '<text x="' + f(VB.x + VB.w - 10) + '" y="' + f(VB.y + 24) + '" text-anchor="end" fill="#cfc4ee" font-size="13" font-weight="500">RIDERS LEFT ' +
+         '<tspan fill="#ffc94a" font-size="17" font-weight="600">' + waiting + '</tspan></text>';
+    // --- upcoming cabin colors (extra cabins, not something you must use up); hidden once the level ends
+    if (L.next && L.next.length && !over) {
       var nx0 = VB.x + 10, ny0 = VB.y + 8;
-      h += '<text x="' + f(nx0) + '" y="' + f(ny0 + 16) + '" fill="#cfc4ee" font-size="13" font-weight="500">NEXT</text>';
-      for (i = D.nx; i < L.next.length; i++) {
-        var x = nx0 + 46 + (i - D.nx) * 30;
+      h += '<text x="' + f(nx0) + '" y="' + f(ny0 + 16) + '" fill="#cfc4ee" font-size="13" font-weight="500">NEXT CABINS</text>';
+      for (i = D.nx; i < L.next.length && i < D.nx + 4; i++) {
+        var x = nx0 + 98 + (i - D.nx) * 28;
         h += '<rect x="' + f(x) + '" y="' + f(ny0 + 1) + '" width="24" height="20" rx="6" fill="' + COLORS[L.next[i]] + '" stroke="' + DARK[L.next[i]] + '" stroke-width="1.5"/>' + shape(L.next[i], x + 12, ny0 + 11, 4.5, '#fff');
       }
-      if (D.nx >= L.next.length) h += '<text x="' + f(nx0 + 46) + '" y="' + f(ny0 + 16) + '" fill="#9a8fc4" font-size="13">none left</text>';
+      if (L.next.length - D.nx > 4) h += '<text x="' + f(nx0 + 98 + 4 * 28) + '" y="' + f(ny0 + 16) + '" fill="#cfc4ee" font-size="13">+' + (L.next.length - D.nx - 4) + '</text>';
+      if (D.nx >= L.next.length) h += '<text x="' + f(nx0 + 98) + '" y="' + f(ny0 + 16) + '" fill="#9a8fc4" font-size="13">none left</text>';
     }
     svg.innerHTML = h;
     requestAnimationFrame(draw);
@@ -383,7 +390,7 @@
     var stars = S.moves <= L.par ? 3 : S.moves <= L.par + Math.ceil((L.limit - L.par) / 2) ? 2 : 1;
     show('<div class="stars">' + '★'.repeat(stars) + '<span style="opacity:.25">' + '★'.repeat(3 - stars) + '</span></div>' +
       '<h2>' + (last ? 'All ' + LEVELS.length + ' levels done!' : li === 1 ? 'Tutorial done!' : 'Level clear!') + '</h2>' +
-      '<p>You used ' + S.moves + ' moves. Fewest possible: ' + L.par + '.</p><div class="row">' +
+      '<p>Every rider is on board. You used ' + S.moves + ' of ' + L.limit + ' moves (fewest possible: ' + L.par + ').</p><div class="row">' +
       '<button id="oRetry">Replay</button>' +
       (last ? '<button class="primary" id="oStats">See stats</button>' : '<button class="primary" id="oNext">Next level</button>') + '</div>');
     document.getElementById('oRetry').onclick = function () { load(li); };
