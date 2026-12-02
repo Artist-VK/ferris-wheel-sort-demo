@@ -191,6 +191,24 @@ rejects('a wrong stored par', L => { L.par = 3; }, 'not the true best');
 rejects('too few spare moves', L => { L.par = 5; L.limit = 6; }, 'spare moves; needs');
 rejects('too many spare moves', L => { L.par = 5; L.limit = 12; }, 'too loose');
 rejects('a level careless play solves just as well (not a pack opener)', L => { L.platforms[0].queue = [0]; }, 'too easy');
+// broken data must come back as a rule error, never as a crash
+eq('rejects: no level at all', R.checkLevel(null, 1).errors, ['level data is missing']);
+rejects('a level without a NEXT list', L => { delete L.next; }, 'malformed');
+rejects('a platform without a queue', L => { delete L.platforms[0].queue; }, 'malformed');
+rejects('a platform that is not an object', L => { L.platforms[0] = null; }, 'malformed');
+rejects('platforms that are not a list', L => { L.platforms = {}; }, 'malformed');
+rejects('half a seat', L => { L.cap = 2.5; }, 'seat 2-4');
+rejects('a platform between two cabins', L => { L.platforms.push({ slot: 2.5, queue: [1] }); }, 'valid and distinct');
+rejects('a move limit that is not a whole number', L => { L.par = 5; L.limit = 7.5; }, 'whole number');
+rejects('a move limit without a stored par', L => { L.limit = 8; }, 'store its par');
+rejects('a stored par of the wrong type', L => { L.par = '5'; L.limit = 8; }, 'not the true best');
+{
+  // careless play is judged with both habits: here the two nearest boardings are equally far, and only one way is good
+  const L = lvl({ n: 6, cabins: [2, 0, 2, 2, 1, 0], platforms: [{ slot: 0, queue: [0, 1] }] });
+  eq('a careless player who prefers clockwise and one who prefers counter-clockwise can score differently', [R.greedy(L, 1), R.greedy(L, -1)], [2, 4]);
+  const info = R.checkLevel(JSON.parse(JSON.stringify(L)), 4).info;
+  eq('a level is judged by the better of the two careless players, a pack opener by the worse', [info.gapMin, info.gapMax, R.checkLevel(JSON.parse(JSON.stringify(L)), 3).info.gap], [0, 2, 2]);
+}
 {
   const msg = R.checkLevel(JSON.parse(JSON.stringify(LEVELS[9])), 3).errors.join(' | ');   // level 10 pretending to open a pack
   check('rejects: a tricky level placed as a pack opener', msg.indexOf('too tricky') !== -1, msg || 'none');
@@ -212,6 +230,14 @@ rejects('a level careless play solves just as well (not a pack opener)', L => { 
   check('set check rejects a missing level', has(R.checkSet(set), 'expected 30'));
   set = copy(); set[4] = JSON.parse(JSON.stringify(set[3]));
   check('set check rejects a repeated level', has(R.checkSet(set), 'is a copy of level 4'));
+  set = copy(); set[4] = JSON.parse(JSON.stringify(set[3]));
+  const swap = c => (c === 0 ? 1 : c === 1 ? 0 : c);
+  set[4].cabins = set[4].cabins.map(swap); set[4].next = set[4].next.map(swap); set[4].platforms.forEach(p => { p.queue = p.queue.map(swap); });
+  check('set check rejects a level that is another one with two colors swapped', has(R.checkSet(set), 'is a copy of level 4'));
+  set = copy(); delete set[12].par; delete set[12].limit;
+  check('set check rejects a level with no stored par and move limit', has(R.checkSet(set), 'level 13 has no stored par'));
+  set = copy(); set[7] = { n: 8 };
+  check('set check reports a malformed level instead of crashing', has(R.checkSet(set), 'level 8 is malformed'));
   set = copy(); set[12].par = set[11].par - 5;
   check('set check rejects a sudden drop in length inside a pack', has(R.checkSet(set), 'much shorter'));
   set = copy(); set[10].par = 25;
@@ -292,15 +318,54 @@ section = 'page';
   check('shows a message instead of a blank screen if the game files fail to load', /could not load/.test(js));
   check('the Stuck state is gone', !/Stuck/.test(html));
   check('no spin is accepted behind the home screen', /homeEl\.classList\.contains\('on'\) \|\| ov\.classList\.contains\('on'\)\) return/.test(js));
-  const at = (js.match(/id: '(\w+)'[^}]*?at: (\d+)/g) || []).map(m => parseInt(m.match(/at: (\d+)/)[1], 10));
-  check('three boosters, each introduced on a later level than the one before, all after the tutorial', at.length === 3 && at[0] > 1 && at[0] < at[1] && at[1] < at[2] && at[2] < LEVELS.length, 'at ' + at.join(', '));
+  const c = html.indexOf('<script src="boosters.js">');
+  check('loads boosters.js after levels.js and before its own script', c > b && c < html.indexOf(inline[0]));
+  check('booster prices and coin rewards are not hard-coded in the page', !/price: \d|STAR_COINS/.test(js) && /CFG\.boosters/.test(js) && /COINS\.clear/.test(js));
+  check('shows the coin balance during a level', html.includes('id="gCoins"') && /\$\('gCoins'\)/.test(js));
+  check('tutorial steps are forced in the spin handler and in the booster handler', (js.match(/if \(lock && [^\n]*return nope\(\);/g) || []).length === 2);
   const hints = (js.match(/var HINTS = \{([\s\S]*?)\};/) || [, ''])[1];
   const keys = (hints.match(/^\s*(\d+):/gm) || []).map(k => parseInt(k, 10) + 1);
   check('every pack after the tutorial opens with a hint', R.PACKS.slice(1).every(p => keys.indexOf(p.from) !== -1), 'hints at levels ' + keys.join(', '));
 }
 
 // =====================================================================================
+section = 'booster rules';
+const B = require('./booster-rules.js');
+const CFG = require('../boosters.js');
+const shipped = B.checkBoosters(CFG, LEVELS);
+eq('the shipped boosters and economy pass every booster rule', shipped.errors, []);
+{
+  // As with levels: the checker is only worth trusting if it rejects bad setups.
+  const badB = change => { const c = JSON.parse(JSON.stringify(CFG)); change(c); return B.checkBoosters(c, LEVELS).errors.join(' | '); };
+  const rejectsB = (name, change, phrase) => { const msg = badB(change); check('rejects: ' + name, msg.indexOf(phrase) !== -1, 'errors were: ' + (msg || 'none')); };
+  const by = (c, id) => c.boosters.find(b => b.id === id);
+  rejectsB('only two boosters', c => { c.boosters.pop(); }, 'expected 3 boosters');
+  rejectsB('a booster the game cannot play', c => { c.boosters[0].id = 'bomb'; }, 'distinct and one of');
+  rejectsB('the same booster twice', c => { c.boosters[1].id = 'undo'; }, 'distinct and one of');
+  rejectsB('a booster without tutorial text', c => { c.boosters[2].intro = ''; }, 'tutorial text');
+  rejectsB('a price that is not a round number', c => { by(c, 'hint').price = 33; }, 'steps of 5');
+  rejectsB('a free booster in the shop', c => { by(c, 'undo').price = 0; }, 'above 0');
+  rejectsB('a coin reward of zero', c => { c.coins.star = 0; }, 'coin rewards');
+  rejectsB('an unlock level that does not exist', c => { by(c, 'ticket').at = 30; }, 'a level that exists');
+  rejectsB('one free sample (the tutorial would use it up)', c => { c.free = 1; }, 'free boosters');
+  rejectsB('an unlock inside the tutorial', c => { by(c, 'undo').at = 1; }, 'inside the tutorial');
+  rejectsB('Hint unlocking before Undo', c => { by(c, 'hint').at = 3; }, 'must unlock later');
+  rejectsB('two unlocks on neighbouring levels', c => { by(c, 'hint').at = 5; }, 'too soon after');
+  rejectsB('a later booster that costs less', c => { by(c, 'ticket').price = 35; }, 'must cost more');
+  rejectsB('the last unlock too close to the end', c => { by(c, 'ticket').at = 25; }, 'levels are left');
+  rejectsB('a Ticket tutorial on a one-queue level', c => { by(c, 'ticket').at = 1; }, 'at least 2 queues');
+  rejectsB('a cheapest booster a 1-star win cannot buy', c => { by(c, 'undo').price = 35; }, 'cheapest booster');
+  rejectsB('a booster dearer than two best wins', c => { by(c, 'ticket').price = 105; }, 'dearest booster');
+  rejectsB('a booster nobody can afford when it unlocks', c => { c.coins.clear = 1; c.coins.star = 1; }, 'cannot afford one Ticket when it unlocks');
+  rejectsB('rewards so big that Tickets can skip levels', c => { c.coins.clear = 100; }, 'too cheap');
+  rejectsB('Tickets cheap enough to use on every rider', c => { by(c, 'ticket').price = 45; }, 'more than one Ticket per level');
+  rejectsB('rewards too small to keep buying Undo', c => { c.coins.clear = 5; c.coins.star = 5; }, 'one Undo per level');
+  eq('first-win reward grows with stars', [B.reward(CFG, 1) < B.reward(CFG, 2), B.reward(CFG, 2) < B.reward(CFG, 3)], [true, true]);
+}
+
+// =====================================================================================
 Object.keys(counts).forEach(k => console.log((k + ':').padEnd(14) + counts[k][0] + ' passed' + (counts[k][1] ? ', ' + counts[k][1] + ' FAILED' : '')));
 console.log(passed + ' checks passed, ' + failures.length + ' failed');
 failures.forEach(f => console.log('  FAIL ' + f));
+shipped.warnings.forEach(w => console.log('  note: ' + w));
 process.exit(failures.length ? 1 : 0);

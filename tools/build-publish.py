@@ -26,7 +26,7 @@ style, n = re.subn(
 assert n == 1, "could not find the #app rule"
 style = "  :root { color-scheme: dark; }\n" + style
 
-for name in ("logic.js", "levels.js"):
+for name in ("logic.js", "levels.js", "boosters.js"):
     tag = '<script src="%s"></script>' % name
     assert body.count(tag) == 1, tag
     body = body.replace(tag, "<script>\n" + read(name) + "</script>")

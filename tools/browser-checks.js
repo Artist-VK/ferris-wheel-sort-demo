@@ -8,6 +8,9 @@ window.runFerrisChecks = async function () {
   var STORE = 'fw_greybox_stats_v1', LEVEL_KEY = 'fw_greybox_level_v1', SAVE = 'fw_save_v1';
   // a player who has finished everything: every level open, no booster tutorial waiting to pop up
   var DONE = { stars: LEVELS.map(function () { return 3; }), tut: { undo: -1, hint: -1, ticket: -1 } };
+  var CF = window.FW_BOOST, PRICE = {};
+  CF.boosters.forEach(function (b) { PRICE[b.id] = b.price; });
+  function pay(stars) { return CF.coins.clear + stars * CF.coins.star; }   // coins for a first win
   function bb(id) { return document.querySelector('#boost button[data-b="' + id + '"]'); }
   function boarded(st) { return st.S.q.reduce(function (a, v) { return a + v; }, 0); }
   var passed = 0, failures = [];
@@ -184,12 +187,19 @@ window.runFerrisChecks = async function () {
     fw.setSave({});
     fw.load(0);
     check('a new player has no coins and no booster row', fw.save.coins === 0 && !$('boost').classList.contains('on'));
+    var wrong = -best(fw.state.L, fw.state.S);
+    await fw.play(wrong); $(wrong > 0 ? 'bR' : 'bL').click(); await settle();
+    check('level 1 is a forced tutorial: the other spin button does nothing', fw.state.S.moves === 0 && $(wrong > 0 ? 'bL' : 'bR').classList.contains('glow'), 'moves=' + fw.state.S.moves);
+    $(wrong > 0 ? 'bL' : 'bR').click(); await settle();
+    check('...and the glowing button spins', fw.state.S.moves === 1);
     await winLevel();
-    check('a 3-star win pays 30 coins', fw.save.coins === 30 && fw.save.stars[0] === 3 && /\+30 coins/.test($('card').textContent), fw.save.coins + ' coins');
+    check('a 3-star first win pays the clear reward plus 3 stars', fw.save.coins === pay(3) && fw.save.stars[0] === 3 && $('card').textContent.indexOf('+' + pay(3) + ' coins') !== -1, fw.save.coins + ' coins');
+    var gc = $('gCoins').getBoundingClientRect();
+    check('the coin balance is on screen during a level', $('gCoins').textContent.trim() === String(pay(3)) && gc.width > 0 && gc.left >= 0 && gc.right <= window.innerWidth + 1, $('gCoins').textContent);
     $('oRetry').click(); await winLevel();
-    check('winning the same level again pays nothing more', fw.save.coins === 30, fw.save.coins + ' coins');
+    check('winning the same level again pays nothing more', fw.save.coins === pay(3), fw.save.coins + ' coins');
     $('oHome').click();
-    check('"Home" on the win card opens the home screen with the coin total', $('home').classList.contains('on') && $('hCoins').textContent === '30');
+    check('"Home" on the win card opens the home screen with the coin total', $('home').classList.contains('on') && $('hCoins').textContent === String(pay(3)));
     check('Play offers the next new level', /Level 2$/.test($('hPlay').textContent), $('hPlay').textContent);
     strip = $('lv').querySelectorAll('button');
     strip[5].click();
@@ -197,7 +207,7 @@ window.runFerrisChecks = async function () {
     check('boosters in the shop are locked until their level', !document.querySelector('#shop button') && /Unlocks at Level 5/.test($('shop').textContent));
     $('hPlay').click();
     check('Play opens level 2', fw.state.li === 1 && fresh(fw.state) && !$('home').classList.contains('on'));
-    await fw.play(1); fw.home(); $('hPlay').click();
+    await fw.play(best(fw.state.L, fw.state.S)); fw.home(); $('hPlay').click();
     check('leaving for Home and coming back keeps the level in hand', fw.state.li === 1 && fw.state.S.moves === 1);
 
     fw.load(3);
@@ -214,6 +224,8 @@ window.runFerrisChecks = async function () {
     check('a locked booster cannot be used', fw.save.inv.hint === 0 && !fw.hintOn);
     await fw.play(1);
     check('after the first spin the tutorial points at Undo', bb('undo').classList.contains('glow'));
+    await fw.play(1); await fw.play(-1); $('bL').click(); await settle();
+    check('the Undo tutorial is forced: no second spin until Undo is tapped', fw.state.S.moves === 1, 'moves=' + fw.state.S.moves);
     bb('undo').click(); await settle();
     check('Undo takes the spin back and returns the move', fresh(fw.state) && fw.save.inv.undo === 1);
     check('the Undo tutorial ends once it has been tried', fw.save.tut.undo === -1 && !bb('undo').classList.contains('glow'));
@@ -240,30 +252,36 @@ window.runFerrisChecks = async function () {
     bb('undo').click();
     check('an empty booster offers to buy, or says coins are short', /No Undo left/.test(cardTitle()) && !$('oBuy'), cardTitle());
     $('oClose').click();
-    fw.setSave({ coins: 45, tut: { undo: -1 } });
+    fw.setSave({ coins: PRICE.undo + 15, tut: { undo: -1 } });
     bb('undo').click(); $('oBuy').click();
-    check('buying a booster in a level takes its price in coins', fw.save.coins === 15 && fw.save.inv.undo === 1 && !cardTitle());
+    check('buying a booster in a level takes its price in coins', fw.save.coins === 15 && fw.save.inv.undo === 1 && !cardTitle() && $('gCoins').textContent.trim() === '15');
 
     fw.load(7);
     check('level 8 introduces Hint', cardTitle() === 'New booster: Hint' && fw.save.inv.hint === 2, cardTitle());
     $('oClose').click();
     check('the tutorial points at Hint', bb('hint').classList.contains('glow'));
+    await fw.play(1); await fw.play(-1);
+    check('the Hint tutorial is forced: no spin before Hint is tapped', fw.state.S.moves === 0);
     bb('hint').click();
-    var want = best(fw.state.L, fw.state.S) > 0 ? 'bR' : 'bL';
+    var wantDir = best(fw.state.L, fw.state.S), want = wantDir > 0 ? 'bR' : 'bL';
     check('Hint lights up the best spin', fw.hintOn && $(want).classList.contains('glow') && !$(want === 'bR' ? 'bL' : 'bR').classList.contains('glow') && fw.save.inv.hint === 1);
     bb('hint').click();
     check('a second tap while the hint shows does not spend another', fw.save.inv.hint === 1);
-    await fw.play(1);
-    check('the hint is gone after one spin', !fw.hintOn && !$('bL').classList.contains('glow') && !$('bR').classList.contains('glow'));
+    await fw.play(-wantDir);
+    check('...and then only the hinted spin is accepted', fw.state.S.moves === 0 && fw.hintOn);
+    await fw.play(wantDir);
+    check('the hint is gone after one spin', fw.state.S.moves === 1 && !fw.hintOn && !$('bL').classList.contains('glow') && !$('bR').classList.contains('glow'));
 
     fw.load(11);
     check('level 12 introduces Ticket', cardTitle() === 'New booster: Ticket' && fw.save.inv.ticket === 2, cardTitle());
     $('oClose').click();
+    await fw.play(1); await fw.play(-1);
+    check('the Ticket tutorial is forced: no spin before Ticket is tapped', fw.state.S.moves === 0);
     bb('ticket').click();
     check('tapping Ticket asks which rider, without spending it yet', fw.aim && fw.save.inv.ticket === 2);
-    bb('ticket').click();
-    check('tapping it again cancels', !fw.aim);
-    bb('ticket').click();
+    bb('ticket').click(); await fw.play(1);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    check('...and in the tutorial it cannot be cancelled or skipped', fw.aim && fw.state.S.moves === 0);
     var front = (function () {                                 // the front rider of the bottom queue, in screen pixels
       var pt = $('svg').createSVGPoint(); pt.x = 240; pt.y = 300 + 105 + 57;
       return pt.matrixTransform($('svg').getScreenCTM());
@@ -271,6 +289,10 @@ window.runFerrisChecks = async function () {
     $('svg').dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: front.x, clientY: front.y })); await settle();
     check('tapping a queue boards its front rider for no move', fw.state.S.q[0] >= 1 && fw.state.S.moves === 0 && fw.state.S.off === 0 && fw.save.inv.ticket === 1 && !fw.aim && inSync(fw.state), JSON.stringify(fw.state.S.q));
     check('the Ticket tutorial ends once it has been tried', fw.save.tut.ticket === -1);
+    bb('ticket').click();
+    var aimed = fw.aim;
+    bb('ticket').click();
+    check('outside the tutorial, tapping Ticket again cancels', aimed && !fw.aim && fw.save.inv.ticket === 1);
     fw.setSave({ tut: { undo: -1, hint: -1, ticket: -1 }, inv: { ticket: 60 } });
     fw.load(11);
     guard = 0;
@@ -286,17 +308,17 @@ window.runFerrisChecks = async function () {
       fw.load(lastMove.li);
       for (m = 0; m < lastMove.wiggles; m++) { await fw.play(lastMove.d); await fw.play(-lastMove.d); }
       await winLevel();
-      check('a win on the last move earns 1 star and 10 coins', fw.save.stars[lastMove.li] === 1 && fw.save.coins === 10, JSON.stringify([fw.save.stars[lastMove.li], fw.save.coins]));
+      check('a win on the last move earns 1 star: the clear reward plus one star', fw.save.stars[lastMove.li] === 1 && fw.save.coins === pay(1), JSON.stringify([fw.save.stars[lastMove.li], fw.save.coins]));
       $('oRetry').click(); await winLevel();
-      check('a better replay pays only for the new stars', fw.save.stars[lastMove.li] === 3 && fw.save.coins === 30, JSON.stringify([fw.save.stars[lastMove.li], fw.save.coins]));
+      check('a better replay pays only for the new stars', fw.save.stars[lastMove.li] === 3 && fw.save.coins === pay(3), JSON.stringify([fw.save.stars[lastMove.li], fw.save.coins]));
     }
 
-    fw.setSave({ coins: 100, stars: [3, 3, 3, 3], tut: { undo: -1 } });
+    fw.setSave({ coins: 3 * PRICE.undo + 10, stars: [3, 3, 3, 3], tut: { undo: -1 } });
     fw.home();
     var shopBtns = document.querySelectorAll('#shop button');
     check('the shop sells only unlocked boosters', shopBtns.length === 1 && shopBtns[0].getAttribute('data-buy') === 'undo');
     shopBtns[0].click();
-    check('buying on the home screen takes coins and adds the booster', fw.save.coins === 70 && fw.save.inv.undo === 1 && $('hCoins').textContent === '70');
+    check('buying on the home screen takes coins and adds the booster', fw.save.coins === 2 * PRICE.undo + 10 && fw.save.inv.undo === 1 && $('hCoins').textContent === String(2 * PRICE.undo + 10));
     document.querySelector('#shop button').click(); document.querySelector('#shop button').click();
     check('the Buy button switches off when coins run short', fw.save.coins === 10 && fw.save.inv.undo === 3 && document.querySelector('#shop button').disabled);
     document.querySelector('#shop button').click();
@@ -327,7 +349,7 @@ window.runFerrisChecks = async function () {
         w.document.getElementById('hPlay').click();            // the game opens on the home screen
         out.li2 = w.__fw.state.li;
         if (w.document.getElementById('oClose')) w.document.getElementById('oClose').click();   // a booster card, if this level introduces one
-        await w.__fw.play(1);
+        await w.__fw.play(best(w.__fw.state.L, w.__fw.state.S));   // levels 1-2 are a forced tutorial: only the best spin counts
         w.document.getElementById('bStats').click();
         out.ok = w.__fw.state.S.moves === 1 && !!w.document.querySelector('#card.stats tbody tr');
       } catch (e) { out.err = String(e); }

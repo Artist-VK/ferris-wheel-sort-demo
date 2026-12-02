@@ -8,8 +8,13 @@ the generator (`tools/gen-levels.js`) refuses a level that breaks one, and the s
 
 ```
 node web-demo/tools/gen-levels.js    # rebuild levels.js (fails loudly if a rule cannot be met)
-node web-demo/tools/test.js          # rules, solver, rule checker, all 30 levels, page script
+node web-demo/tools/test.js          # rules, solver, rule checker, all 30 levels, page script, booster rules
 ```
+
+The generator keeps every shipped level that still fits its spec and passes every rule, so tightening
+a rule only replaces the levels that break it. `--fresh` rebuilds all of them.
+
+Boosters, their tutorials and the coin economy have their own rules in `BOOSTER_RULES.md`.
 
 For the page itself (buttons, cards, restarts, saved data, a full 30-level playthrough), open the
 game and run `tools/browser-checks.js` from the browser console; the file's first lines show how.
@@ -52,6 +57,10 @@ game and run `tools/browser-checks.js` from the browser console; the file's firs
 | D3 | Every other level: careless play wastes at least 2 moves. | The level must reward thinking. |
 | D4 | Careless play can still finish (it is never stuck forever). | Follows from A2; checked anyway. |
 
+"Careless play" is checked with both habits: a player who goes clockwise when two boardings are equally
+near, and one who goes counter-clockwise. D2 must hold for the worse of the two, D3 for the better, so a
+level cannot pass just because one habit happens to play it well.
+
 ## E. Difficulty curve
 
 Levels are grouped into packs, one idea each:
@@ -70,11 +79,19 @@ Levels are grouped into packs, one idea each:
 
 | # | Rule |
 |---|------|
-| E1 | There are exactly 30 levels and no two are the same. |
+| E1 | There are exactly 30 levels and no two are the same. A level that is another one with its colors renamed counts as the same. |
+| E0 | Every shipped level stores its par and its move limit, both whole numbers. |
 | E2 | Inside a pack, par never drops by more than 2 from one level to the next. |
 | E3 | The last level of a pack has the highest par in that pack. |
 | E4 | The first level of a pack has par 12 or less, unless the level before it was longer anyway. |
 | E5 | Every pack after the tutorial opens with a one-line hint on screen. |
+
+## F. The checker itself
+
+| # | Rule |
+|---|------|
+| F1 | Broken level data (a missing list, a platform without a queue, half a seat) is reported as a rule error. The checker never crashes on it. |
+| F2 | Every rule has a test that feeds the checker a level breaking exactly that rule and expects it to be rejected. |
 
 ## What these rules do not cover
 

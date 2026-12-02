@@ -132,8 +132,14 @@
   #moves.glow b { animation: blink .8s ease-in-out infinite; }
   @media (prefers-reduced-motion: reduce) { #ctl button.glow, #boost button.glow, #ctl button.glow::after, #boost button.glow::after,
     #moves.glow b, .stars { animation: none; } #boost button.glow { box-shadow: 0 0 0 3px #fff; } }
+  @keyframes nope { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+  #hint.nope { animation: nope .3s; color: #fff; }
   @media (max-width: 380px) { #hud { font-size: 13px; padding: 8px 10px; gap: 5px; } #hud button { padding: 6px 9px; } #lvl { padding: 6px 9px; }
+    #moves { padding: 3px 10px; } #gCoins { padding: 5px 9px 5px 6px; }
+    #hud > span:last-child { display: flex; gap: 4px; white-space: nowrap; }
     #hint { font-size: 14px; } #hint.tut { font-size: 15px; } }
+  @media (max-width: 350px) { #hud { font-size: 12px; padding: 8px 6px; gap: 4px; } #hud button { padding: 6px 7px; } #lvl { padding: 6px 7px; }
+    #moves { padding: 3px 7px; gap: 4px; } #moves b { font-size: 20px; } #gCoins { padding: 5px 7px 5px 5px; gap: 4px; } }
   /* Phone held sideways: spin buttons move to the left and right of the wheel. */
   @media (orientation: landscape) and (max-height: 520px) {
     #app { max-width: none; display: grid; grid-template-columns: 110px 1fr 110px; grid-template-rows: auto auto 1fr auto;
@@ -157,6 +163,7 @@
   <div id="hud">
     <span id="lvl">Level 1</span>
     <span id="moves">Moves <b>0</b></span>
+    <span class="coins" id="gCoins" title="Coins"><i class="coin"></i><b>0</b></span>
     <span><button id="bHome">Home</button> <button id="bRetry">Restart</button></span>
   </div>
   <div id="hint"></div>
@@ -180,10 +187,11 @@
 </div></div>
 <script src="logic.js"></script>
 <script src="levels.js"></script>
+<script src="boosters.js"></script>
 <script>
 (function () {
-  var LEVELS = window.FW_LEVELS, FW = window.FW;
-  if (!FW || !LEVELS || !LEVELS.length) {                      // a file failed to load: say so instead of a blank screen
+  var LEVELS = window.FW_LEVELS, FW = window.FW, CFG = window.FW_BOOST;
+  if (!FW || !LEVELS || !LEVELS.length || !CFG) {                      // a file failed to load: say so instead of a blank screen
     document.getElementById('hint').textContent = 'The game could not load. Check your connection and refresh the page.';
     return;
   }
@@ -202,15 +210,8 @@
     25: 'Big cabins: 4 seats, so colors stay longer.',
     26: 'Final stretch. Every move counts.'
   };
-  // Boosters. "at" is the level (counted from 0) that introduces the booster with its own tutorial and FREE samples.
-  var BOOST = [
-    { id: 'undo', name: 'Undo', icon: '↩️', at: 4, price: 30, what: 'Take back a spin',
-      intro: 'Made a wrong spin? Undo takes it back and returns the move.' },
-    { id: 'hint', name: 'Hint', icon: '💡', at: 7, price: 40, what: 'Shows best spin',
-      intro: 'Not sure which way to turn? Hint lights up the best spin.' },
-    { id: 'ticket', name: 'Ticket', icon: '🎟️', at: 11, price: 60, what: 'Boards any rider',
-      intro: 'A Ticket boards the front rider of any queue right away. No matching cabin needed, and it costs no move.' }
-  ], BY = {}, FREE = 2, STAR_COINS = 10, LOCK = '🔒';
+  // Boosters and coin rewards come from boosters.js (rules: BOOSTER_RULES.md).
+  var BOOST = CFG.boosters, BY = {}, FREE = CFG.free, COINS = CFG.coins, LOCK = '🔒';
   BOOST.forEach(function (b) { BY[b.id] = b; });
   var CX = 240, CY = 300, R = 105, Q0 = 57, QS = 21, VB = { x: 0, y: 0 };
   function $(id) { return document.getElementById(id); }
@@ -218,6 +219,10 @@
 
   var li = 0, L, S, D, busy = false, over = false, tweens = [], fx = [], fliers = [], t0 = 0;
   var hist = [], hintOn = false, aim = false, note = '', lastWin = { stars: 0, gain: 0 };
+  // Tutorials are forced. While one runs, "lock" names the only thing the player may do next:
+  //   { dir } spin that way, { boost } tap that booster, { pick } pick a rider for the Ticket,
+  //   { only } any spin is fine but no other booster. null = play freely.
+  var lock = null, tutHint = false;
 
   // ---------- play-test stats (kept in this browser only) ----------
   var STORE = 'fw_greybox_stats_v1', stats;
@@ -404,7 +409,8 @@
   // ---------- HUD ----------
   function hud() {
     var left = L.limit - S.moves, m = document.getElementById('moves');
-    document.getElementById('lvl').textContent = 'Level ' + (li + 1) + ' / ' + LEVELS.length;
+    $('lvl').textContent = 'Level ' + (li + 1);
+    $('gCoins').querySelector('b').textContent = save.coins;
     m.querySelector('b').textContent = left;
     m.className = left <= 2 ? 'low' : '';
     bar();
@@ -483,8 +489,13 @@
     $(dir > 0 ? 'bR' : 'bL').classList.add('glow');
     for (var k = 1; k <= L.n && !tut; k++) tut = boardsAt(S.off + dir * k);
   }
+  function nope() {                                            // a tap the tutorial does not allow: shake the instruction
+    var el = $('hint');
+    el.classList.remove('nope'); void el.offsetWidth; el.classList.add('nope');
+    buzz(40);
+  }
   function clearGuide() {
-    tut = null;
+    tut = null; lock = null;
     $('bL').classList.remove('glow');
     $('bR').classList.remove('glow');
     $('moves').classList.remove('glow');
@@ -495,12 +506,19 @@
     if (over || FW.won(L, S)) { bar(); return; }               // nothing left to guide
     if (li > 1) {                                            // past the tutorial: pack hint, booster tutorial line, or a booster note
       var pd = over ? null : pending(), tip = '';
-      if (pd) tip = pd.id === 'undo' ? (hist.length ? 'Now tap the glowing Undo to take that spin back.' : 'Make any spin, then try your new Undo.')
-                  : pd.id === 'hint' ? 'Not sure which way to turn? Tap the glowing Hint.'
-                  : 'Tap the glowing Ticket, then pick a rider.';
+      if (pd) {                                                // this booster's tutorial: one allowed step at a time
+        tip = pd.id === 'undo' ? (hist.length ? 'Now tap the glowing Undo to take that spin back.' : 'Make any spin, then try your new Undo.')
+            : pd.id === 'hint' ? 'Tap the glowing Hint to see the best spin.'
+            : 'Tap the glowing Ticket.';
+        lock = pd.id === 'undo' ? (hist.length ? { boost: 'undo' } : { only: 'undo' }) : aim ? { pick: true } : { boost: pd.id };
+      }
       el.className = '';
-      el.textContent = aim ? 'Tap a rider at the front of any queue. Tap Ticket again to cancel.' : note || ((HINTS[li] || '') + ' ' + tip).trim();
-      if (hintOn) mark(bestDir());
+      el.textContent = aim ? 'Now tap the rider at the front of any queue.' + (pd ? '' : ' Tap Ticket again to cancel.') : note || ((HINTS[li] || '') + ' ' + tip).trim();
+      if (hintOn) {
+        var hd = bestDir();
+        mark(hd);
+        if (tutHint) lock = { dir: hd };                       // Hint tutorial: finish by taking the spin it shows
+      }
       bar();
       return;
     }
@@ -519,6 +537,7 @@
     }
     el.innerHTML = txt;
     if (help || hintOn) mark(dir);
+    if (help) lock = { dir: dir };                             // guided steps accept only the glowing button
     bar();
   }
 
@@ -532,7 +551,7 @@
     var b = BY[id];
     if (!b || save.tut[id] === 0 || save.coins < b.price) return false;
     save.coins -= b.price; save.inv[id]++;
-    persist(); bar();
+    persist(); hud();
     if (homeEl.classList.contains('on')) renderHome();
     return true;
   }
@@ -547,6 +566,7 @@
   function useBoost(id) {
     var b = BY[id];
     if (!b || busy || over || homeEl.classList.contains('on') || ov.classList.contains('on')) return;
+    if (lock && (lock.dir || lock.pick || (lock.boost || lock.only) !== id)) return nope();
     if (save.tut[id] === 0) { aim = false; note = b.name + ' unlocks at Level ' + (b.at + 1) + '.'; guide(); return; }
     if (save.inv[id] <= 0) { aim = false; guide(); buyCard(b); return; }
     if (id === 'ticket') { aim = !aim; guide(); return; }      // the Ticket is spent when a rider is picked
@@ -557,14 +577,15 @@
       return doUndo();
     }
     if (hintOn) return;
+    tutHint = save.tut.hint > 0;
     spend('hint'); hintOn = true;
-    note = 'The glowing arrow is the best spin. Each Hint covers one spin.';
+    note = tutHint ? 'The glowing arrow is the best spin. Tap it now.' : 'The glowing arrow is the best spin. Each Hint covers one spin.';
     guide();
   }
   async function doUndo() {
     var my = run, h = hist.pop(), from = D.rot;
     if (!h) return;
-    busy = true; over = false; hintOn = false; aim = false; clearGuide();
+    busy = true; over = false; hintOn = false; tutHint = false; aim = false; clearGuide();
     S = h.S;
     D.cab = S.cab.slice(); D.cnt = S.cnt.slice(); D.q = S.q.slice(); D.nx = S.nx;
     note = 'Undone, and you got the move back.';
@@ -672,15 +693,16 @@
     li = Math.max(0, Math.min(LEVELS.length - 1, i | 0)); L = LEVELS[li]; S = FW.init(L);
     D = { rot: 0, cab: S.cab.slice(), cnt: S.cnt.slice(), q: S.q.slice(), nx: 0 };
     busy = false; over = false; fx = []; fliers = []; tweens = []; t0 = performance.now();
-    hist = []; hintOn = false; aim = false; note = '';
+    hist = []; hintOn = false; tutHint = false; aim = false; note = '';
     try { localStorage.setItem(LEVEL_KEY, String(li)); } catch (e) {}
     fit(); rec('starts'); hide(); hud(); tutNote = ''; guide();
     if (!quiet) { homeEl.classList.remove('on'); intro(); }
   }
   async function play(dir) {
     if (busy || over || homeEl.classList.contains('on') || ov.classList.contains('on')) return;   // one spin at a time, and never behind an open card
+    if (lock && (lock.boost || lock.pick || (lock.dir && lock.dir !== dir))) return nope();   // a tutorial step is waiting
     var my = run;
-    busy = true; hintOn = false; aim = false; note = ''; clearGuide();
+    busy = true; hintOn = false; tutHint = false; aim = false; note = ''; clearGuide();
     hist.push({ S: FW.clone(S), rot: D.rot });                 // what Undo goes back to
     var ev = FW.move(L, S, dir), from = D.rot;
     tutNote = ev.some(function (e) { return e.t === 'full'; }) ? 'Full! ' + L.cap + ' riders fill a cabin and it lifts off.'
@@ -748,7 +770,8 @@
     var sec = Math.round((performance.now() - t0) / 1000), my = run;
     rec('wins', { moves: S.moves, sec: sec });
     var stars = S.moves <= L.par ? 3 : S.moves <= L.par + Math.ceil((L.limit - L.par) / 2) ? 2 : 1;
-    lastWin = { stars: stars, gain: Math.max(0, stars - save.stars[li]) * STAR_COINS };   // coins only for stars not earned before
+    // coins: once for the first win, plus each star not earned on this level before (replays cannot be farmed)
+    lastWin = { stars: stars, gain: (save.stars[li] ? 0 : COINS.clear) + Math.max(0, stars - save.stars[li]) * COINS.star };
     save.stars[li] = Math.max(save.stars[li], stars); save.coins += lastWin.gain;
     persist();
     hud();
@@ -804,7 +827,7 @@
   });
   window.addEventListener('keydown', function (e) {
     if (homeEl.classList.contains('on')) return;
-    if (e.key === 'Escape' && aim) { aim = false; guide(); }
+    if (e.key === 'Escape' && aim && !lock) { aim = false; guide(); }
     else if (e.key === 'ArrowRight') play(1);
     else if (e.key === 'ArrowLeft') play(-1);
     else if ((e.key === 'r' || e.key === 'R') && !e.ctrlKey && !e.metaKey && !e.altKey) load(li);
@@ -813,7 +836,7 @@
   window.__fw = { get state() { return { li: li, S: S, D: D, L: L, busy: busy, over: over, run: run }; }, play: play, load: load,
                   set speed(v) { SPEED = v; }, get speed() { return SPEED; },
                   get save() { return save; }, get aim() { return aim; }, get hintOn() { return hintOn; }, boosters: BOOST,
-                  setSave: function (o) { save = cleanSave(o); persist(); bar(); guide(); if (homeEl.classList.contains('on')) renderHome(); },
+                  setSave: function (o) { save = cleanSave(o); persist(); hud(); guide(); if (homeEl.classList.contains('on')) renderHome(); },
                   boost: useBoost, ticket: doTicket, home: showHome };
   var saved = 0;
   try { saved = parseInt(localStorage.getItem(LEVEL_KEY), 10); } catch (e) {}

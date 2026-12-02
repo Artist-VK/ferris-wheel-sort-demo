@@ -44,13 +44,15 @@ function isIntro(levelNo) { return PACKS.some(p => p.from === levelNo); }
 function packEnd(p) { return p + 1 < PACKS.length ? PACKS[p + 1].from - 1 : LIMITS.levelCount; }
 
 // A careless player: always spins the shortest way to the nearest boarding. Returns moves used (Infinity = never finishes).
-function greedy(L) {
-  const s = FW.init(L);
+// When both ways are equally near they take `first` (1 = clockwise, the default; -1 = counter-clockwise).
+// The rules look at both habits, so a level cannot pass just because one of them happens to play well.
+function greedy(L, first) {
+  const s = FW.init(L), order = first === -1 ? [-1, 1] : [1, -1];
   let m = 0;
   while (!FW.won(L, s) && m < 400) {
     let best = null;
     for (let k = 1; k <= L.n && !best; k++) {
-      for (const d of [1, -1]) {
+      for (const d of order) {
         const t = FW.clone(s);
         t.off = (((t.off + d * k) % L.n) + L.n) % L.n;
         const ev = [];
@@ -128,12 +130,18 @@ function explore(L, maxStates) {
 // Rules a single level must meet. Returns { errors: [text], info: {...} }.
 function checkLevel(L, levelNo) {
   const e = [], info = {};
-  const all = (L.cabins || []).concat(L.next || [], ...(L.platforms || []).map(p => p.queue || []));
+  // shape first: broken data is reported as a rule error, it never crashes the checker
+  if (!L || typeof L !== 'object') return { errors: ['level data is missing'], info };
+  if (!Array.isArray(L.cabins) || !Array.isArray(L.next) || !Array.isArray(L.platforms) ||
+      !L.platforms.every(p => p && typeof p === 'object' && Array.isArray(p.queue))) {
+    return { errors: ['level data is malformed: cabins, next, platforms and every queue must be lists'], info };
+  }
+  const all = L.cabins.concat(L.next, ...L.platforms.map(p => p.queue));
   if (LIMITS.wheelSizes.indexOf(L.n) === -1) e.push('wheel must have 6, 8 or 10 cabins');
-  if (!L.cabins || L.cabins.length !== L.n) e.push('cabin list must match the wheel size');
-  if (!(L.cap >= LIMITS.capMin && L.cap <= LIMITS.capMax)) e.push('cabins must seat 2-4 riders');
+  if (L.cabins.length !== L.n) e.push('cabin list must match the wheel size');
+  if (!(Number.isInteger(L.cap) && L.cap >= LIMITS.capMin && L.cap <= LIMITS.capMax)) e.push('cabins must seat 2-4 riders');
   if (!all.every(c => Number.isInteger(c) && c >= 0 && c < LIMITS.colors)) e.push('colors must be 0-4');
-  if (!L.platforms || L.platforms.length < 1 || L.platforms.length > LIMITS.maxPlatforms) e.push('a level has 1-4 platforms');
+  if (L.platforms.length < 1 || L.platforms.length > LIMITS.maxPlatforms) e.push('a level has 1-4 platforms');
   if (e.length) return { errors: e, info };
 
   const slots = L.platforms.map(p => p.slot);
@@ -166,11 +174,14 @@ function checkLevel(L, levelNo) {
   info.nextUsed = path ? path.nextUsed : 0;
   if (L.next.length && info.nextUsed === 0) e.push('NEXT cabins are never used in the best solution, so they are just decoration');
 
-  info.greedy = greedy(L);
-  info.gap = info.greedy === Infinity ? Infinity : info.greedy - par;
+  // careless play, with either habit when two boardings are equally near
+  const cw = greedy(L, 1), ccw = greedy(L, -1), intro = isIntro(levelNo);
+  info.greedy = Math.max(cw, ccw);
+  info.gapMin = Math.min(cw, ccw) - par; info.gapMax = Math.max(cw, ccw) - par;
+  info.gap = intro ? info.gapMax : info.gapMin;       // an opener must be gentle for both habits, any other level must punish both
   if (info.greedy === Infinity) e.push('a careless player can never finish');
   if (levelNo > 2) {                                   // levels 1-2 are the guided tutorial
-    if (isIntro(levelNo)) { if (info.gap > LIMITS.introMaxGap) e.push('first level of a pack is too tricky (careless play wastes ' + info.gap + ' moves)'); }
+    if (intro) { if (info.gap > LIMITS.introMaxGap) e.push('first level of a pack is too tricky (careless play wastes ' + info.gap + ' moves)'); }
     else if (info.gap < LIMITS.minGap) e.push('too easy: careless play wastes only ' + info.gap + ' moves');
   }
 
@@ -192,10 +203,21 @@ function checkLevel(L, levelNo) {
   if (L.par !== undefined && L.par !== par) e.push('stored par ' + L.par + ' is not the true best ' + par);
   if (L.limit !== undefined) {
     const spare = L.limit - par;
+    if (!Number.isInteger(L.limit)) e.push('the move limit must be a whole number');
+    if (L.par === undefined) e.push('a level with a move limit must store its par too');
     if (spare < minSpare(par)) e.push('only ' + spare + ' spare moves; needs at least ' + minSpare(par));
     if (spare > LIMITS.maxSpare) e.push(spare + ' spare moves is too loose');
   }
   return { errors: e, info };
+}
+
+// Two levels that differ only in which color is which play exactly the same, so they count as copies.
+// Colors are renamed in order of first appearance before comparing.
+function sameShapeKey(L) {
+  const names = {};
+  let n = 0;
+  const c = x => (names[x] === undefined ? (names[x] = n++) : names[x]);
+  return JSON.stringify([L.n, L.cap, L.cabins.map(c), L.platforms.map(p => [p.slot, p.queue.map(c)]), L.next.map(c)]);
 }
 
 // Rules about the whole set: count, duplicates, and the difficulty curve inside each pack.
@@ -204,9 +226,12 @@ function checkSet(levels) {
   if (levels.length !== LIMITS.levelCount) e.push('expected ' + LIMITS.levelCount + ' levels, found ' + levels.length);
   const seen = new Map();
   levels.forEach((L, i) => {
-    const k = JSON.stringify([L.n, L.cap, L.cabins, L.platforms, L.next]);
+    let k;
+    try { k = sameShapeKey(L); } catch (err) { e.push('level ' + (i + 1) + ' is malformed'); return; }
     if (seen.has(k)) e.push('level ' + (i + 1) + ' is a copy of level ' + seen.get(k));
     seen.set(k, i + 1);
+    // a shipped level carries its par and move limit; without them the page has nothing to count down
+    if (!Number.isInteger(L.par) || !Number.isInteger(L.limit)) e.push('level ' + (i + 1) + ' has no stored par and move limit');
   });
   levels.forEach((L, i) => {
     const no = i + 1, p = packOf(no);
@@ -225,4 +250,4 @@ function checkSet(levels) {
   return e;
 }
 
-module.exports = { PACKS, LIMITS, minSpare, packOf, isIntro, packEnd, greedy, bestPath, colorsCovered, explore, checkLevel, checkSet };
+module.exports = { PACKS, LIMITS, minSpare, packOf, isIntro, packEnd, greedy, bestPath, colorsCovered, explore, sameShapeKey, checkLevel, checkSet };
