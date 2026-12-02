@@ -2,10 +2,14 @@
 // Use: open the game, then in the browser console run
 //   var s = document.createElement('script'); s.src = 'tools/browser-checks.js'; document.head.appendChild(s);
 //   runFerrisChecks().then(r => console.log(r.summary, r.failures));
-// It temporarily overwrites this browser's saved stats and level, and puts them back when it finishes.
+// It temporarily overwrites this browser's saved stats, level and progress (coins, stars, boosters), and puts them back when it finishes.
 window.runFerrisChecks = async function () {
   var fw = window.__fw, FW = window.FW, LEVELS = window.FW_LEVELS;
-  var STORE = 'fw_greybox_stats_v1', LEVEL_KEY = 'fw_greybox_level_v1';
+  var STORE = 'fw_greybox_stats_v1', LEVEL_KEY = 'fw_greybox_level_v1', SAVE = 'fw_save_v1';
+  // a player who has finished everything: every level open, no booster tutorial waiting to pop up
+  var DONE = { stars: LEVELS.map(function () { return 3; }), tut: { undo: -1, hint: -1, ticket: -1 } };
+  function bb(id) { return document.querySelector('#boost button[data-b="' + id + '"]'); }
+  function boarded(st) { return st.S.q.reduce(function (a, v) { return a + v; }, 0); }
   var passed = 0, failures = [];
   function check(name, ok, detail) { if (ok) passed++; else failures.push(name + (detail ? ' -> ' + detail : '')); }
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
@@ -23,11 +27,12 @@ window.runFerrisChecks = async function () {
   }
   function inSync(st) { return st.D.cab.join() === st.S.cab.join() && st.D.cnt.join() === st.S.cnt.join() && st.D.q.join() === st.S.q.join() && st.D.nx === st.S.nx; }
   async function settle() { var n = 0; while (fw.state.busy && !fw.state.over && n++ < 400) await wait(25); await wait(40); }
-  var keepStats = null, keepLevel = null;
-  try { keepStats = localStorage.getItem(STORE); keepLevel = localStorage.getItem(LEVEL_KEY); } catch (e) {}
+  var keepStats = null, keepLevel = null, keepSave = null;
+  try { keepStats = localStorage.getItem(STORE); keepLevel = localStorage.getItem(LEVEL_KEY); keepSave = localStorage.getItem(SAVE); } catch (e) {}
 
   try {
     // ---- 1. input guards
+    fw.setSave(DONE);
     fw.speed = 0; fw.load(2);
     fw.play(1); fw.play(1); fw.play(-1);
     await settle();
@@ -52,10 +57,16 @@ window.runFerrisChecks = async function () {
     check('tapping the left side spins counter-clockwise', fw.state.S.off === 0);
     $('bRetry').click();
     check('Restart button gives a fresh level', fresh(fw.state));
+    fw.home();
+    check('Home opens the home screen', $('home').classList.contains('on'));
+    await fw.play(1); $('bR').click();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    await settle();
+    check('no spin is accepted behind the home screen', fw.state.S.moves === 0, 'moves=' + fw.state.S.moves);
     var strip = $('lv').querySelectorAll('button');
-    check('level strip lists every level', strip.length === LEVELS.length, strip.length + ' buttons');
+    check('the road map lists every level', strip.length === LEVELS.length, strip.length + ' buttons');
     strip[4].click();
-    check('a level button opens that level', fw.state.li === 4 && fresh(fw.state));
+    check('a road map button opens that level', fw.state.li === 4 && fresh(fw.state) && !$('home').classList.contains('on'));
 
     // ---- 2. restart or switch level in the middle of an animation (real-speed animations)
     var target = null;                                         // a move that fills a cabin and pulls in a NEXT color
@@ -163,11 +174,144 @@ window.runFerrisChecks = async function () {
     $('oClose').click();
     check('...and is shown as soon as stats close', /clear/i.test(cardTitle()) && !!$('oNext'), cardTitle());
 
+    // ---- 6b. coins, the road map lock, and the three boosters with their tutorials
+    async function winLevel(waste) {
+      for (var w = 0; w < (waste || 0); w++) { await fw.play(1); await fw.play(-1); }
+      var g = 0;
+      while (!fw.state.over && g++ < 80) await fw.play(best(fw.state.L, fw.state.S));
+      await wait(40);
+    }
+    fw.setSave({});
+    fw.load(0);
+    check('a new player has no coins and no booster row', fw.save.coins === 0 && !$('boost').classList.contains('on'));
+    await winLevel();
+    check('a 3-star win pays 30 coins', fw.save.coins === 30 && fw.save.stars[0] === 3 && /\+30 coins/.test($('card').textContent), fw.save.coins + ' coins');
+    $('oRetry').click(); await winLevel();
+    check('winning the same level again pays nothing more', fw.save.coins === 30, fw.save.coins + ' coins');
+    $('oHome').click();
+    check('"Home" on the win card opens the home screen with the coin total', $('home').classList.contains('on') && $('hCoins').textContent === '30');
+    check('Play offers the next new level', /Level 2$/.test($('hPlay').textContent), $('hPlay').textContent);
+    strip = $('lv').querySelectorAll('button');
+    strip[5].click();
+    check('a locked level on the road map does not open', fw.state.li === 0 && $('home').classList.contains('on') && strip[5].classList.contains('lock'));
+    check('boosters in the shop are locked until their level', !document.querySelector('#shop button') && /Unlocks at Level 5/.test($('shop').textContent));
+    $('hPlay').click();
+    check('Play opens level 2', fw.state.li === 1 && fresh(fw.state) && !$('home').classList.contains('on'));
+    await fw.play(1); fw.home(); $('hPlay').click();
+    check('leaving for Home and coming back keeps the level in hand', fw.state.li === 1 && fw.state.S.moves === 1);
+
+    fw.load(3);
+    check('no booster before level 5', !cardTitle() && !$('boost').classList.contains('on'));
+    fw.load(4);
+    check('level 5 introduces Undo with free ones', cardTitle() === 'New booster: Undo' && fw.save.inv.undo === 2 && $('boost').classList.contains('on'), cardTitle());
+    check('the other two boosters show as locked', bb('hint').classList.contains('lock') && bb('ticket').classList.contains('lock'));
+    await fw.play(1);
+    check('no spin while the booster card is open', fw.state.S.moves === 0);
+    $('oClose').click();
+    bb('undo').click();
+    check('Undo with nothing to undo is not spent', fw.save.inv.undo === 2);
+    bb('hint').click();
+    check('a locked booster cannot be used', fw.save.inv.hint === 0 && !fw.hintOn);
+    await fw.play(1);
+    check('after the first spin the tutorial points at Undo', bb('undo').classList.contains('glow'));
+    bb('undo').click(); await settle();
+    check('Undo takes the spin back and returns the move', fresh(fw.state) && fw.save.inv.undo === 1);
+    check('the Undo tutorial ends once it has been tried', fw.save.tut.undo === -1 && !bb('undo').classList.contains('glow'));
+    guard = 0;
+    while (boarded(fw.state) === 0 && guard++ < 20) await fw.play(best(fw.state.L, fw.state.S));
+    var keyBefore = FW.key(fw.state.S); k = boarded(fw.state);
+    guard = 0;
+    while (boarded(fw.state) === k && guard++ < 20) await fw.play(best(fw.state.L, fw.state.S));
+    var movesNow = fw.state.S.moves;
+    guard = 0;
+    while (fw.state.S.moves > 0 && FW.key(fw.state.S) !== keyBefore && guard++ < 20) { fw.setSave({ tut: { undo: -1 }, inv: { undo: 1 } }); await fw.boost('undo'); await settle(); }
+    check('Undo also puts boarded riders back in their queue', FW.key(fw.state.S) === keyBefore && fw.state.S.moves < movesNow && inSync(fw.state));
+    fw.load(4);
+    check('the booster card is shown only once', !cardTitle());
+
+    fw.setSave({ tut: { undo: -1 }, inv: { undo: 1 } });
+    fw.load(3);
+    guard = 0;
+    while (!fw.state.over && guard++ < 60) await fw.play(guard % 2 ? 1 : -1);
+    await wait(40);
+    check('"Out of moves" offers Undo when the player has one', cardTitle() === 'Out of moves' && !!$('oUndo'));
+    $('oUndo').click(); await settle();
+    check('Undo from "Out of moves" returns to the level with one move left', !fw.state.over && !fw.state.busy && fw.state.S.moves === fw.state.L.limit - 1 && fw.save.inv.undo === 0 && !cardTitle());
+    bb('undo').click();
+    check('an empty booster offers to buy, or says coins are short', /No Undo left/.test(cardTitle()) && !$('oBuy'), cardTitle());
+    $('oClose').click();
+    fw.setSave({ coins: 45, tut: { undo: -1 } });
+    bb('undo').click(); $('oBuy').click();
+    check('buying a booster in a level takes its price in coins', fw.save.coins === 15 && fw.save.inv.undo === 1 && !cardTitle());
+
+    fw.load(7);
+    check('level 8 introduces Hint', cardTitle() === 'New booster: Hint' && fw.save.inv.hint === 2, cardTitle());
+    $('oClose').click();
+    check('the tutorial points at Hint', bb('hint').classList.contains('glow'));
+    bb('hint').click();
+    var want = best(fw.state.L, fw.state.S) > 0 ? 'bR' : 'bL';
+    check('Hint lights up the best spin', fw.hintOn && $(want).classList.contains('glow') && !$(want === 'bR' ? 'bL' : 'bR').classList.contains('glow') && fw.save.inv.hint === 1);
+    bb('hint').click();
+    check('a second tap while the hint shows does not spend another', fw.save.inv.hint === 1);
+    await fw.play(1);
+    check('the hint is gone after one spin', !fw.hintOn && !$('bL').classList.contains('glow') && !$('bR').classList.contains('glow'));
+
+    fw.load(11);
+    check('level 12 introduces Ticket', cardTitle() === 'New booster: Ticket' && fw.save.inv.ticket === 2, cardTitle());
+    $('oClose').click();
+    bb('ticket').click();
+    check('tapping Ticket asks which rider, without spending it yet', fw.aim && fw.save.inv.ticket === 2);
+    bb('ticket').click();
+    check('tapping it again cancels', !fw.aim);
+    bb('ticket').click();
+    var front = (function () {                                 // the front rider of the bottom queue, in screen pixels
+      var pt = $('svg').createSVGPoint(); pt.x = 240; pt.y = 300 + 105 + 57;
+      return pt.matrixTransform($('svg').getScreenCTM());
+    })();
+    $('svg').dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: front.x, clientY: front.y })); await settle();
+    check('tapping a queue boards its front rider for no move', fw.state.S.q[0] >= 1 && fw.state.S.moves === 0 && fw.state.S.off === 0 && fw.save.inv.ticket === 1 && !fw.aim && inSync(fw.state), JSON.stringify(fw.state.S.q));
+    check('the Ticket tutorial ends once it has been tried', fw.save.tut.ticket === -1);
+    fw.setSave({ tut: { undo: -1, hint: -1, ticket: -1 }, inv: { ticket: 60 } });
+    fw.load(11);
+    guard = 0;
+    while (!fw.state.over && guard++ < 60) {
+      bb('ticket').click();
+      await fw.ticket(fw.state.S.q.findIndex(function (v, p) { return v < fw.state.L.platforms[p].queue.length; }));
+    }
+    await wait(40);
+    check('Tickets alone can clear a level, and that counts as a win', /clear/i.test(cardTitle()) && fw.state.S.moves === 0 && inSync(fw.state), cardTitle());
+
+    if (lastMove) {
+      fw.setSave({ tut: DONE.tut });
+      fw.load(lastMove.li);
+      for (m = 0; m < lastMove.wiggles; m++) { await fw.play(lastMove.d); await fw.play(-lastMove.d); }
+      await winLevel();
+      check('a win on the last move earns 1 star and 10 coins', fw.save.stars[lastMove.li] === 1 && fw.save.coins === 10, JSON.stringify([fw.save.stars[lastMove.li], fw.save.coins]));
+      $('oRetry').click(); await winLevel();
+      check('a better replay pays only for the new stars', fw.save.stars[lastMove.li] === 3 && fw.save.coins === 30, JSON.stringify([fw.save.stars[lastMove.li], fw.save.coins]));
+    }
+
+    fw.setSave({ coins: 100, stars: [3, 3, 3, 3], tut: { undo: -1 } });
+    fw.home();
+    var shopBtns = document.querySelectorAll('#shop button');
+    check('the shop sells only unlocked boosters', shopBtns.length === 1 && shopBtns[0].getAttribute('data-buy') === 'undo');
+    shopBtns[0].click();
+    check('buying on the home screen takes coins and adds the booster', fw.save.coins === 70 && fw.save.inv.undo === 1 && $('hCoins').textContent === '70');
+    document.querySelector('#shop button').click(); document.querySelector('#shop button').click();
+    check('the Buy button switches off when coins run short', fw.save.coins === 10 && fw.save.inv.undo === 3 && document.querySelector('#shop button').disabled);
+    document.querySelector('#shop button').click();
+    check('...and nothing can be bought without enough coins', fw.save.coins === 10 && fw.save.inv.undo === 3);
+    var hb = $('home').getBoundingClientRect(), pb = $('hPlay').getBoundingClientRect();
+    check('the home screen fits the screen, Play button included', pb.bottom <= window.innerHeight + 1 && pb.width >= 48 && $('home').scrollWidth <= Math.ceil(hb.width) + 1);
+    fw.setSave(DONE);
+    fw.load(0);
+
     // ---- 7. saved data: broken or hostile values must never stop the game from starting
-    async function boot(statsValue, levelValue) {
+    async function boot(statsValue, levelValue, saveValue) {
       try {
         if (statsValue === undefined) localStorage.removeItem(STORE); else localStorage.setItem(STORE, statsValue);
         if (levelValue === undefined) localStorage.removeItem(LEVEL_KEY); else localStorage.setItem(LEVEL_KEY, levelValue);
+        if (saveValue === undefined) localStorage.removeItem(SAVE); else localStorage.setItem(SAVE, saveValue);
       } catch (e) {}
       var f = document.createElement('iframe');
       f.style.cssText = 'position:absolute;left:-9999px;width:375px;height:700px';
@@ -178,7 +322,11 @@ window.runFerrisChecks = async function () {
       var w = f.contentWindow, out = { ok: false, li: -1 };
       try {
         out.li = w.__fw.state.li;
+        out.home = w.document.getElementById('home').classList.contains('on');
         w.__fw.speed = 0;
+        w.document.getElementById('hPlay').click();            // the game opens on the home screen
+        out.li2 = w.__fw.state.li;
+        if (w.document.getElementById('oClose')) w.document.getElementById('oClose').click();   // a booster card, if this level introduces one
         await w.__fw.play(1);
         w.document.getElementById('bStats').click();
         out.ok = w.__fw.state.S.moves === 1 && !!w.document.querySelector('#card.stats tbody tr');
@@ -197,7 +345,15 @@ window.runFerrisChecks = async function () {
       check('saved level "' + lv[k][0] + '" opens level ' + (lv[k][1] + 1), r.ok && r.li === lv[k][1], 'opened ' + (r.li + 1) + ' ' + (r.err || ''));
     }
     r = await boot(undefined, undefined);
-    check('a first-time player starts on level 1', r.ok && r.li === 0);
+    check('a first-time player starts on the home screen, and Play opens level 1', r.ok && r.home && r.li === 0 && r.li2 === 0);
+    var badSave = ['{not json', 'null', '5', '"text"', '[]', '', '{"coins":"x","stars":5,"inv":null,"tut":"a"}',
+      '{"coins":-5,"stars":[9,"a",null],"inv":{"undo":-3,"hint":1e99},"tut":{"undo":999,"hint":-7,"ticket":2.5}}'];
+    for (k = 0; k < badSave.length; k++) {
+      r = await boot(undefined, undefined, badSave[k]);
+      check('starts and plays with saved progress = ' + (badSave[k] || '(empty)'), r.ok && r.home, r.err || '');
+    }
+    r = await boot('{"0":{"wins":1},"1":{"wins":2},"2":{"wins":1}}', '1');
+    check('levels won before coins existed stay open: Play goes on to level 4', r.ok && r.li === 1 && r.li2 === 3, 'li ' + r.li + ' -> ' + r.li2);
 
     // ---- 8. layout
     check('page never scrolls sideways', document.documentElement.scrollWidth <= window.innerWidth);
@@ -213,6 +369,10 @@ window.runFerrisChecks = async function () {
   try {
     if (keepStats === null) localStorage.removeItem(STORE); else localStorage.setItem(STORE, keepStats);
     if (keepLevel === null) localStorage.removeItem(LEVEL_KEY); else localStorage.setItem(LEVEL_KEY, keepLevel);
+    var old = null;
+    try { old = JSON.parse(keepSave); } catch (e2) {}
+    fw.setSave(old || {});
+    if (keepSave === null) localStorage.removeItem(SAVE);
   } catch (e) {}
   fw.speed = 1;
   return { summary: passed + ' passed, ' + failures.length + ' failed', passed: passed, failures: failures };

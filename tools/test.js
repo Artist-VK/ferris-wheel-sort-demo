@@ -128,6 +128,17 @@ section = 'rules';
   FW.move(L, s, 1); FW.move(L, s, -1);
   eq('a spin with no boarding is undone by the opposite spin', FW.key(s), k0);
 }
+{
+  const L = lvl({ cabins: [1, 1, 1, 0], platforms: [{ slot: 0, queue: [2, 1, 0] }, { slot: 2, queue: [] }] });
+  const s = FW.init(L);
+  eq('Ticket booster: the front rider boards with no cabin of their color, and the rider behind boards the cabin already there', kinds(FW.ticket(L, s, 0)), ['ticket', 'board']);
+  eq('a Ticket costs no move', s.moves, 0);
+  eq('and leaves the wheel where it was', [s.off, s.q[0], s.cnt[0]], [0, 2, 1]);
+  const k0 = FW.key(s);
+  eq('a Ticket on an empty queue does nothing', [FW.ticket(L, s, 1), FW.ticket(L, s, 9), FW.key(s)], [[], [], k0]);
+  FW.ticket(L, s, 0);
+  check('a Ticket on the last rider wins the level', FW.won(L, s));
+}
 
 // =====================================================================================
 section = 'solver';
@@ -246,6 +257,20 @@ LEVELS.forEach((L, i) => {
     for (let m = 0; m < 120 && !FW.won(L, t); m++) { FW.move(L, t, rnd() < .5 ? 1 : -1); if (!R.colorsCovered(L, t)) { broke++; break; } }
   }
   check(id + 'no waiting rider ever loses their last cabin in 60 long random games', broke === 0, broke + ' games');
+  // the same guarantee must hold when Tickets are mixed in, and the level must still be finishable afterwards
+  let brokeT = 0;
+  for (let g = 0; g < 20; g++) {
+    const t = FW.init(L);
+    for (let m = 0; m < 80 && !FW.won(L, t); m++) {
+      if (rnd() < .25) {
+        const open = L.platforms.map((_, p) => p).filter(p => t.q[p] < L.platforms[p].queue.length);
+        FW.ticket(L, t, open[Math.floor(rnd() * open.length)]);
+      } else FW.move(L, t, rnd() < .5 ? 1 : -1);
+      if (!R.colorsCovered(L, t)) { brokeT++; break; }
+    }
+    if (!FW.won(L, t) && FW.solve(L, t, 2000000) === -1) brokeT++;
+  }
+  check(id + 'random play with Ticket boosters never reaches a dead end (20 games)', brokeT === 0, brokeT + ' games');
 });
 
 // =====================================================================================
@@ -257,7 +282,7 @@ section = 'page';
   check('loads logic.js, then levels.js, then its own script', a > 0 && a < b && inline.length === 1 && b < html.indexOf(inline[0]));
   const js = inline.length ? inline[0].replace(/^<script>|<\/script>$/g, '') : '';
   try { new vm.Script(js); check('script parses', true); } catch (e) { check('script parses', false, e.message); }
-  for (const id of ['svg', 'hint', 'moves', 'lvl', 'bL', 'bR', 'bRetry', 'bStats', 'lv', 'ov', 'card']) check('has #' + id, html.includes('id="' + id + '"'));
+  for (const id of ['svg', 'hint', 'moves', 'lvl', 'bL', 'bR', 'bRetry', 'bStats', 'lv', 'ov', 'card', 'boost', 'home', 'bHome', 'hPlay', 'hCoins', 'shop']) check('has #' + id, html.includes('id="' + id + '"'));
   check('does not hard-code the level count', !/All 10 levels|\/ 10\b/.test(html));
   check('old animations stop when a level restarts (run token)', /var my = run/.test(js) && (js.match(/if \(my !== run\) return;/g) || []).length >= 6);
   check('no spin is accepted while a card is open', /ov\.classList\.contains\('on'\)\) return/.test(js));
@@ -266,6 +291,9 @@ section = 'page';
   check('storage access is wrapped so private mode cannot break the game', (js.match(/localStorage/g) || []).length === (js.match(/try \{[^}]*localStorage/g) || []).length);
   check('shows a message instead of a blank screen if the game files fail to load', /could not load/.test(js));
   check('the Stuck state is gone', !/Stuck/.test(html));
+  check('no spin is accepted behind the home screen', /homeEl\.classList\.contains\('on'\) \|\| ov\.classList\.contains\('on'\)\) return/.test(js));
+  const at = (js.match(/id: '(\w+)'[^}]*?at: (\d+)/g) || []).map(m => parseInt(m.match(/at: (\d+)/)[1], 10));
+  check('three boosters, each introduced on a later level than the one before, all after the tutorial', at.length === 3 && at[0] > 1 && at[0] < at[1] && at[1] < at[2] && at[2] < LEVELS.length, 'at ' + at.join(', '));
   const hints = (js.match(/var HINTS = \{([\s\S]*?)\};/) || [, ''])[1];
   const keys = (hints.match(/^\s*(\d+):/gm) || []).map(k => parseInt(k, 10) + 1);
   check('every pack after the tutorial opens with a hint', R.PACKS.slice(1).every(p => keys.indexOf(p.from) !== -1), 'hints at levels ' + keys.join(', '));

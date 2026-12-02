@@ -50,6 +50,16 @@
     resolve(L, s, ev);
     return ev;
   }
+  // Ticket booster: the front rider of platform p boards at once - no matching cabin, no move spent.
+  // Cabins are untouched, so every color still waiting keeps its cabin and the level stays finishable.
+  function ticket(L, s, p) {
+    var ev = [], P = L.platforms[p];
+    if (!P || s.q[p] >= P.queue.length) return ev;
+    ev.push({ t: 'ticket', p: p, color: P.queue[s.q[p]] });
+    s.q[p]++;
+    resolve(L, s, ev);                                         // the rider behind may match the cabin already there
+    return ev;
+  }
   function won(L, s) {
     for (var i = 0; i < s.q.length; i++) if (s.q[i] < L.platforms[i].queue.length) return false;
     return true;
@@ -81,6 +91,6 @@
     return -1;
   }
 
-  var api = { init: init, clone: clone, cabAt: cabAt, resolve: resolve, move: move, won: won, solve: solve, key: key, lastNeeded: lastNeeded };
+  var api = { init: init, clone: clone, cabAt: cabAt, resolve: resolve, move: move, ticket: ticket, won: won, solve: solve, key: key, lastNeeded: lastNeeded };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FW = api;
 })(this);

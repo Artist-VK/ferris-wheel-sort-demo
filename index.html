@@ -14,7 +14,7 @@
   html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: manipulation;
     background: #1b1242; color: var(--ink);
     font-family: "Fredoka", system-ui, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
-  body { background:
+  body, #home { background:
     radial-gradient(1.6px 1.6px at 8% 12%, #fff 50%, transparent 52%), radial-gradient(1.2px 1.2px at 22% 31%, #fff 50%, transparent 52%),
     radial-gradient(1.8px 1.8px at 37% 9%, #ffe9a8 50%, transparent 52%), radial-gradient(1.2px 1.2px at 51% 24%, #fff 50%, transparent 52%),
     radial-gradient(1.6px 1.6px at 66% 13%, #fff 50%, transparent 52%), radial-gradient(1.2px 1.2px at 79% 28%, #ffe9a8 50%, transparent 52%),
@@ -42,13 +42,61 @@
     color: #4a2a05; background: linear-gradient(180deg, #ffe08a, #ffb53d);
     box-shadow: 0 6px 0 var(--gold-d), 0 12px 18px rgba(0, 0, 0, .35); transition: transform .06s, box-shadow .06s; }
   #ctl button:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--gold-d), 0 4px 8px rgba(0, 0, 0, .35); }
-  #lv { display: flex; gap: 5px; padding: 0 10px 10px; overflow-x: auto; scrollbar-width: none; }
+  /* boosters: a row above the spin buttons, hidden until the first one unlocks */
+  #boost { display: none; gap: 8px; padding: 2px 14px 4px; }
+  #boost.on { display: flex; }
+  #boost button { flex: 1; min-width: 0; position: relative; display: flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 48px; padding: 6px 8px; border-radius: 16px; font-size: 14px; font-weight: 500; white-space: nowrap; }
+  #boost .ic { font-size: 20px; line-height: 1; }
+  #boost .n { position: absolute; top: -7px; right: -3px; min-width: 22px; height: 22px; box-sizing: border-box; padding: 0 5px;
+    border-radius: 11px; background: var(--gold); color: #4a2a05; font-size: 13px; font-weight: 600; font-style: normal; line-height: 22px; }
+  #boost .n.buy { background: #6fd893; }
+  #boost button.lock { opacity: .5; }
+  #boost button.aim { border-color: var(--gold); background: rgba(255, 201, 74, .25); }
+  /* home: coins, the level road map, the booster shop and Play */
+  #home { position: fixed; inset: 0; z-index: 5; display: none; }
+  #home.on { display: block; }
+  #home .in { max-width: 560px; height: 100%; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  #htop { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px 8px; }
+  #htop h1 { margin: 0; font-size: 20px; font-weight: 600; }
+  #htop > span { display: flex; align-items: center; gap: 8px; }
+  .coins { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line);
+    padding: 5px 12px 5px 8px; border-radius: 999px; font-weight: 600; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .coin { display: inline-block; width: 1em; height: 1em; border-radius: 50%; vertical-align: -.12em;
+    background: radial-gradient(circle at 35% 30%, #fff3cf, #ffc94a 55%, #c9791a); box-shadow: inset 0 0 0 1.5px #c9791a; }
+  #lv { flex: 1; min-height: 0; position: relative; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; }
   #lv::-webkit-scrollbar { display: none; }
-  #lv button { flex: 0 0 38px; padding: 7px 0; font-size: 13px; background: transparent; }
+  .map { position: relative; }
+  .map svg { position: absolute; left: 50%; top: 0; width: 1px; height: 100%; overflow: visible; pointer-events: none; }
+  #lv button { position: absolute; width: 58px; height: 58px; margin: -29px 0 0 -29px; padding: 0; border-radius: 50%;
+    font-size: 20px; font-weight: 600; background: #3d2787; border: 2px solid var(--line); }
   #lv button.done { background: #2f8f55; border-color: #6fd893; }
-  #lv button.cur { border-color: var(--gold); color: var(--gold); font-weight: 600; }
-  #ov { position: absolute; inset: 0; background: rgba(12, 7, 36, .8); display: none; align-items: center;
+  #lv button.cur { border-color: var(--gold); color: var(--gold); background: #4a3199;
+    box-shadow: 0 0 0 4px rgba(255, 201, 74, .25), 0 0 18px rgba(255, 201, 74, .6); }
+  #lv button.lock { color: rgba(255, 255, 255, .35); background: #251758; cursor: default; }
+  #lv button s { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 2px; font-size: 12px;
+    letter-spacing: 1px; color: var(--gold); text-decoration: none; white-space: nowrap; }
+  #lv button s i { opacity: .25; font-style: normal; }
+  #lv .chip { position: absolute; transform: translate(-50%, -50%); padding: 3px 10px; border-radius: 999px; font-size: 12px;
+    white-space: nowrap; background: #251758; border: 1px dashed var(--line); color: var(--dim); }
+  #lv .chip.got { border-style: solid; border-color: var(--gold); color: var(--gold); }
+  #hbot { padding: 8px 14px 16px; }
+  #shop { display: flex; gap: 8px; margin-bottom: 12px; }
+  #shop .it { flex: 1; min-width: 0; padding: 8px 6px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line);
+    text-align: center; font-size: 12px; line-height: 1.35; color: var(--dim); }
+  #shop .it b { display: block; color: var(--ink); font-size: 15px; font-weight: 600; }
+  #shop .ic { font-size: 24px; line-height: 1.15; }
+  #shop .it.lock { opacity: .6; }
+  #shop button { width: 100%; margin-top: 6px; padding: 6px 4px; border: 0; font-weight: 600; color: #4a2a05;
+    background: linear-gradient(180deg, #ffe08a, #ffb53d); box-shadow: 0 3px 0 var(--gold-d); }
+  #shop button:disabled { opacity: .45; cursor: default; }
+  #hPlay { width: 100%; padding: 14px 0; border: 0; border-radius: 20px; font-size: 22px; font-weight: 600; color: #4a2a05;
+    background: linear-gradient(180deg, #ffe08a, #ffb53d); box-shadow: 0 6px 0 var(--gold-d), 0 12px 18px rgba(0, 0, 0, .35); }
+  #ov { position: fixed; z-index: 10; inset: 0; background: rgba(12, 7, 36, .8); display: none; align-items: center;
     justify-content: center; text-align: center; overflow: auto; }
+  #ov .big { font-size: 52px; line-height: 1.1; }
+  #ov p.earn { margin: -8px 0 16px; font-size: 20px; font-weight: 600; color: var(--gold); }
   #ov.on { display: flex; }
   #ov .card { padding: 24px 22px; margin: 16px; max-width: 400px; border-radius: 24px; border: 1px solid var(--line);
     background: linear-gradient(180deg, #3d2787, #2a1a63); box-shadow: 0 20px 50px rgba(0, 0, 0, .5); }
@@ -75,24 +123,32 @@
   @keyframes bob { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, 9px); } }
   @keyframes blink { 50% { opacity: .35; } }
   #ctl button.glow { position: relative; animation: glow 1s ease-in-out infinite; }
-  #ctl button.glow::after { content: "\1F447"; position: absolute; left: 50%; top: -42px; font-size: 30px;
+  @keyframes glowB { 0%, 100% { box-shadow: 0 0 0 3px #fff, 0 0 10px 3px rgba(255, 233, 168, .5); }
+                     50% { box-shadow: 0 0 0 3px #fff, 0 0 26px 9px rgba(255, 233, 168, .95); } }
+  #boost button.glow { animation: glowB 1s ease-in-out infinite; }
+  #ctl button.glow::after, #boost button.glow::after { content: "\1F447"; position: absolute; left: 50%; top: -42px; font-size: 30px;
     animation: bob .8s ease-in-out infinite; pointer-events: none; }
   #moves.glow { border-color: var(--gold); }
   #moves.glow b { animation: blink .8s ease-in-out infinite; }
-  @media (prefers-reduced-motion: reduce) { #ctl button.glow, #ctl button.glow::after, #moves.glow b, .stars { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { #ctl button.glow, #boost button.glow, #ctl button.glow::after, #boost button.glow::after,
+    #moves.glow b, .stars { animation: none; } #boost button.glow { box-shadow: 0 0 0 3px #fff; } }
   @media (max-width: 380px) { #hud { font-size: 13px; padding: 8px 10px; gap: 5px; } #hud button { padding: 6px 9px; } #lvl { padding: 6px 9px; }
     #hint { font-size: 14px; } #hint.tut { font-size: 15px; } }
   /* Phone held sideways: spin buttons move to the left and right of the wheel. */
   @media (orientation: landscape) and (max-height: 520px) {
-    #app { max-width: none; display: grid; grid-template-columns: 110px 1fr 110px; grid-template-rows: auto auto 1fr;
-      grid-template-areas: "hud hud hud" "hint hint hint" "l stage r"; }
+    #app { max-width: none; display: grid; grid-template-columns: 110px 1fr 110px; grid-template-rows: auto auto 1fr auto;
+      grid-template-areas: "hud hud hud" "hint hint hint" "l stage r" "l bst r"; }
+    #boost { grid-area: bst; padding: 0 0 6px; }
+    #boost button { min-height: 38px; }
+    #home .in { max-width: none; display: grid; grid-template-columns: 1fr 320px; grid-template-rows: auto 1fr;
+      grid-template-areas: "top top" "map bot"; }
+    #htop { grid-area: top; padding: 6px 14px; } #lv { grid-area: map; } #hbot { grid-area: bot; align-self: end; }
     #hud { grid-area: hud; padding: 4px 14px; }
     #hint, #hint.tut { grid-area: hint; min-height: 0; font-size: 13px; }
     #ctl button.glow::after { top: 10px; }
     #stage { grid-area: stage; }
     #ctl { display: contents; }
     #bL { grid-area: l; margin: 8px 8px 14px; } #bR { grid-area: r; margin: 8px 8px 14px; }
-    #lv { display: none; }
   }
 </style>
 </head>
@@ -101,19 +157,27 @@
   <div id="hud">
     <span id="lvl">Level 1</span>
     <span id="moves">Moves <b>0</b></span>
-    <span><button id="bStats" title="Play-test stats">Stats</button> <button id="bRetry">Restart</button></span>
+    <span><button id="bHome">Home</button> <button id="bRetry">Restart</button></span>
   </div>
   <div id="hint"></div>
   <div id="stage">
     <svg id="svg" viewBox="0 0 480 620" preserveAspectRatio="xMidYMid meet"></svg>
     <div id="ov"><div class="card" id="card"></div></div>
   </div>
+  <div id="boost"></div>
   <div id="ctl">
     <button id="bL" aria-label="Spin counter-clockwise">&#8634;</button>
     <button id="bR" aria-label="Spin clockwise">&#8635;</button>
   </div>
-  <div id="lv"></div>
 </div>
+<div id="home"><div class="in">
+  <div id="htop">
+    <h1>Ferris Wheel Sort</h1>
+    <span><span class="coins" title="Coins"><i class="coin"></i><b id="hCoins">0</b></span><button id="bStats" title="Play-test stats">Stats</button></span>
+  </div>
+  <div id="lv"></div>
+  <div id="hbot"><div id="shop"></div><button id="hPlay">Play</button></div>
+</div></div>
 <script src="logic.js"></script>
 <script src="levels.js"></script>
 <script>
@@ -138,10 +202,22 @@
     25: 'Big cabins: 4 seats, so colors stay longer.',
     26: 'Final stretch. Every move counts.'
   };
+  // Boosters. "at" is the level (counted from 0) that introduces the booster with its own tutorial and FREE samples.
+  var BOOST = [
+    { id: 'undo', name: 'Undo', icon: '↩️', at: 4, price: 30, what: 'Take back a spin',
+      intro: 'Made a wrong spin? Undo takes it back and returns the move.' },
+    { id: 'hint', name: 'Hint', icon: '💡', at: 7, price: 40, what: 'Shows best spin',
+      intro: 'Not sure which way to turn? Hint lights up the best spin.' },
+    { id: 'ticket', name: 'Ticket', icon: '🎟️', at: 11, price: 60, what: 'Boards any rider',
+      intro: 'A Ticket boards the front rider of any queue right away. No matching cabin needed, and it costs no move.' }
+  ], BY = {}, FREE = 2, STAR_COINS = 10, LOCK = '🔒';
+  BOOST.forEach(function (b) { BY[b.id] = b; });
   var CX = 240, CY = 300, R = 105, Q0 = 57, QS = 21, VB = { x: 0, y: 0 };
-  var svg = document.getElementById('svg'), ov = document.getElementById('ov'), card = document.getElementById('card');
+  function $(id) { return document.getElementById(id); }
+  var svg = $('svg'), ov = $('ov'), card = $('card'), homeEl = $('home');
 
   var li = 0, L, S, D, busy = false, over = false, tweens = [], fx = [], fliers = [], t0 = 0;
+  var hist = [], hintOn = false, aim = false, note = '', lastWin = { stars: 0, gain: 0 };
 
   // ---------- play-test stats (kept in this browser only) ----------
   var STORE = 'fw_greybox_stats_v1', stats;
@@ -156,6 +232,36 @@
       if (typeof s.secToWin !== 'number') s.secToWin = extra.sec;
     }
     try { localStorage.setItem(STORE, JSON.stringify(stats)); } catch (e) {}
+  }
+
+  // ---------- player save: coins, stars per level, boosters owned, booster tutorials ----------
+  // tut[id]: 0 = not introduced yet (booster locked), n > 0 = introduced on level n and not tried yet, -1 = tried.
+  var SAVE = 'fw_save_v1', save = null;
+  try { save = JSON.parse(localStorage.getItem(SAVE)); } catch (e) { save = null; }
+  function whole(v) { v = Math.floor(Number(v)); return v > 0 && isFinite(v) ? v : 0; }
+  function cleanSave(o) {                                      // never trust what was stored
+    var had = !!o && typeof o === 'object' && !Array.isArray(o), s = { coins: 0, stars: [], inv: {}, tut: {} };
+    if (!had) o = {};
+    s.coins = whole(o.coins);
+    for (var i = 0; i < LEVELS.length; i++)                    // no save yet: levels already won in the stats stay open
+      s.stars[i] = had ? Math.min(3, whole(o.stars && o.stars[i])) : (stats[i] && stats[i].wins ? 1 : 0);
+    BOOST.forEach(function (b) {
+      var t = o.tut ? Math.floor(Number(o.tut[b.id])) : 0;
+      s.inv[b.id] = whole(o.inv && o.inv[b.id]);
+      s.tut[b.id] = t === -1 || (t > 0 && t <= LEVELS.length) ? t : 0;
+    });
+    return s;
+  }
+  save = cleanSave(save);
+  function persist() { try { localStorage.setItem(SAVE, JSON.stringify(save)); } catch (e) {} }
+  function progress() {                                        // the furthest level the player may open
+    var p = 0;
+    for (var i = 0; i < LEVELS.length; i++) if (save.stars[i]) p = i + 1;
+    return Math.min(p, LEVELS.length - 1);
+  }
+  function pending() {                                         // a booster whose tutorial is running on this level
+    for (var k = 0; k < BOOST.length; k++) if (save.tut[BOOST[k].id] === li + 1 && save.inv[BOOST[k].id] > 0) return BOOST[k];
+    return null;
   }
 
   // ---------- geometry ----------
@@ -238,11 +344,17 @@
       }
       h += shape(k2, c.x, c.y + 10.5, 5, '#fff');
     }
+    var pu = 3 + 2.5 * Math.sin(now / 160), fr;
     if (tut && !busy) {
-      var pu = 3 + 2.5 * Math.sin(now / 160), fr = pos(tut.slot, R + Q0);
+      fr = pos(tut.slot, R + Q0);
       c = cab(tut.cab);
       h += '<rect x="' + f(c.x - 29 - pu) + '" y="' + f(c.y - 26 - pu) + '" width="' + f(58 + 2 * pu) + '" height="' + f(50 + 2 * pu) + '" rx="14" fill="none" stroke="#fff" stroke-width="3"/>';
       h += '<circle cx="' + f(fr.x) + '" cy="' + f(fr.y) + '" r="' + f(16 + pu) + '" fill="none" stroke="#fff" stroke-width="2.5"/>';
+    }
+    if (aim && !busy) for (p = 0; p < L.platforms.length; p++) {   // Ticket: every front rider can be picked
+      if (D.q[p] >= L.platforms[p].queue.length) continue;
+      fr = pos(L.platforms[p].slot, R + Q0);
+      h += '<circle cx="' + f(fr.x) + '" cy="' + f(fr.y) + '" r="' + f(16 + pu) + '" fill="rgba(255,201,74,.18)" stroke="#ffc94a" stroke-width="3"/>';
     }
     for (i = 0; i < fliers.length; i++) {
       var fl = fliers[i];
@@ -295,17 +407,22 @@
     document.getElementById('lvl').textContent = 'Level ' + (li + 1) + ' / ' + LEVELS.length;
     m.querySelector('b').textContent = left;
     m.className = left <= 2 ? 'low' : '';
-    if (li > 1) document.getElementById('hint').textContent = HINTS[li] || '';
-    var box = document.getElementById('lv'); box.innerHTML = '';
-    LEVELS.forEach(function (_, i) {
-      var b = document.createElement('button');
-      b.textContent = i + 1;
-      b.className = (i === li ? 'cur ' : '') + (stats[i] && stats[i].wins ? 'done' : '');
-      b.onclick = function () { load(i); };
-      box.appendChild(b);
+    bar();
+  }
+  // The booster row. Locked boosters show the level that opens them; an empty one shows "+" (tap to buy).
+  function bar() {
+    var any = false, pd = pending(), h = '';
+    BOOST.forEach(function (b) {
+      var open = save.tut[b.id] !== 0, n = save.inv[b.id], picking = aim && b.id === 'ticket';
+      var glow = pd === b && !busy && !over && !picking && (b.id !== 'undo' || hist.length > 0);
+      if (open) any = true;
+      h += '<button data-b="' + b.id + '" class="' + (open ? '' : 'lock') + (picking ? ' aim' : '') + (glow ? ' glow' : '') + '" aria-label="' +
+        (open ? b.name + ' booster, ' + n + ' left' : b.name + ' booster, unlocks at level ' + (b.at + 1)) + '">' +
+        '<span class="ic">' + (open ? b.icon : LOCK) + '</span><span>' + (open ? b.name : 'Level ' + (b.at + 1)) + '</span>' +
+        (open ? '<i class="n' + (n ? '' : ' buy') + '">' + (n || '+') + '</i>' : '') + '</button>';
     });
-    var cur = box.querySelector('.cur');                       // keep the current level in view in the strip
-    if (cur) box.scrollLeft = cur.offsetLeft - box.offsetLeft - box.clientWidth / 2 + cur.offsetWidth / 2;
+    $('boost').innerHTML = h;
+    $('boost').className = any ? 'on' : '';
   }
   var back = null;                                             // the result card hidden behind the stats, if any
   function statsOpen() { return ov.classList.contains('on') && card.classList.contains('stats'); }
@@ -319,6 +436,14 @@
     if (id === 'oRetry') load(li);
     else if (id === 'oNext') load(Math.min(li + 1, LEVELS.length - 1));
     else if (id === 'oStats') showStats();
+    else if (id === 'oHome') showHome();
+    else if (id === 'oUndo') { hide(); spend('undo'); doUndo(); }
+    else if (id === 'oBuy') { buy(e.target.getAttribute('data-id')); hide(); }
+    else if (id === 'oWipe') {                                 // erase coins, stars and boosters: asks twice
+      if (!e.target.getAttribute('data-sure')) { e.target.setAttribute('data-sure', '1'); e.target.textContent = 'Sure? Tap again'; return; }
+      try { localStorage.removeItem(SAVE); } catch (err) {}
+      save = cleanSave({}); back = null; load(0, true); showHome();
+    }
     else if (id === 'oClose') { if (back) { card.className = back.cls; card.innerHTML = back.html; back = null; } else hide(); }
     else if (id === 'oReset') { stats = {}; try { localStorage.removeItem(STORE); } catch (err) {} var keep = back; showStats(); back = keep; hud(); }
     else if (id === 'oCopy') {
@@ -333,26 +458,52 @@
   var NAMES = ['red', 'blue', 'yellow', 'green', 'purple'];
   var tut = null, tutNote = '';
   function cname(k) { return '<b style="color:' + LIGHT[k] + '">' + NAMES[k] + '</b>'; }
+  function boardsAt(off) {                                     // the first platform whose front rider would board with the wheel at "off"
+    for (var p = 0; p < L.platforms.length; p++) {
+      var P = L.platforms[p], c = FW.cabAt(L, { off: off }, P.slot);
+      if (S.q[p] < P.queue.length && P.queue[S.q[p]] === S.cab[c]) return { cab: c, slot: P.slot };
+    }
+    return null;
+  }
+  function nearDir() {                                         // fallback: the way to the nearest boarding
+    for (var k = 1; k <= L.n; k++) for (var d = 1; d >= -1; d -= 2) if (boardsAt(S.off + d * k)) return d;
+    return 1;
+  }
   function bestDir() {
     var cur = FW.solve(L, S), dirs = [1, -1];
-    for (var i = 0; i < 2; i++) {
+    for (var i = 0; cur > 0 && i < 2; i++) {
       var t = FW.clone(S);
       t.off = (((t.off + dirs[i]) % L.n) + L.n) % L.n;
       FW.resolve(L, t, null);
       if ((FW.won(L, t) ? 0 : FW.solve(L, t)) === cur - 1) return dirs[i];
     }
-    return 1;
+    return nearDir();                                          // the search was too big to finish
+  }
+  function mark(dir) {                                         // glow that spin button and ring the cabin and rider it brings together
+    $(dir > 0 ? 'bR' : 'bL').classList.add('glow');
+    for (var k = 1; k <= L.n && !tut; k++) tut = boardsAt(S.off + dir * k);
   }
   function clearGuide() {
     tut = null;
-    document.getElementById('bL').classList.remove('glow');
-    document.getElementById('bR').classList.remove('glow');
-    document.getElementById('moves').classList.remove('glow');
+    $('bL').classList.remove('glow');
+    $('bR').classList.remove('glow');
+    $('moves').classList.remove('glow');
   }
   function guide() {
     clearGuide();
-    var el = document.getElementById('hint');
-    if (li > 1) { el.className = ''; return; }
+    var el = $('hint');
+    if (over || FW.won(L, S)) { bar(); return; }               // nothing left to guide
+    if (li > 1) {                                            // past the tutorial: pack hint, booster tutorial line, or a booster note
+      var pd = over ? null : pending(), tip = '';
+      if (pd) tip = pd.id === 'undo' ? (hist.length ? 'Now tap the glowing Undo to take that spin back.' : 'Make any spin, then try your new Undo.')
+                  : pd.id === 'hint' ? 'Not sure which way to turn? Tap the glowing Hint.'
+                  : 'Tap the glowing Ticket, then pick a rider.';
+      el.className = '';
+      el.textContent = aim ? 'Tap a rider at the front of any queue. Tap Ticket again to cancel.' : note || ((HINTS[li] || '') + ' ' + tip).trim();
+      if (hintOn) mark(bestDir());
+      bar();
+      return;
+    }
     el.className = 'tut';
     var P = L.platforms[0], front = P.queue[S.q[0]], dir = bestDir(), txt, help = true;
     if (li === 0) {
@@ -367,29 +518,170 @@
       txt = 'Your turn! Finish this level on your own.'; help = false;
     }
     el.innerHTML = txt;
-    if (!help) return;
-    document.getElementById(dir > 0 ? 'bR' : 'bL').classList.add('glow');
-    for (var k = 1; k <= L.n; k++) {
-      var c = (((P.slot - (S.off + dir * k)) % L.n) + L.n) % L.n;
-      if (S.cab[c] === front) { tut = { cab: c, slot: P.slot }; break; }
+    if (help || hintOn) mark(dir);
+    bar();
+  }
+
+  // ---------- boosters ----------
+  function spend(id) {
+    save.inv[id]--;
+    if (save.tut[id] > 0) save.tut[id] = -1;                   // tried once: its tutorial is over
+    persist();
+  }
+  function buy(id) {
+    var b = BY[id];
+    if (!b || save.tut[id] === 0 || save.coins < b.price) return false;
+    save.coins -= b.price; save.inv[id]++;
+    persist(); bar();
+    if (homeEl.classList.contains('on')) renderHome();
+    return true;
+  }
+  function buyCard(b) {
+    var ok = save.coins >= b.price;
+    show('<div class="big">' + b.icon + '</div><h2>No ' + b.name + ' left</h2><p>' +
+      (ok ? 'Buy one for ' + b.price + ' coins? You have ' + save.coins + '.'
+          : 'One costs ' + b.price + ' coins and you have ' + save.coins + '. Win levels with more stars to earn coins.') +
+      '</p><div class="row"><button id="oClose">' + (ok ? 'Not now' : 'OK') + '</button>' +
+      (ok ? '<button class="primary" id="oBuy" data-id="' + b.id + '">Buy for ' + b.price + '</button>' : '') + '</div>');
+  }
+  function useBoost(id) {
+    var b = BY[id];
+    if (!b || busy || over || homeEl.classList.contains('on') || ov.classList.contains('on')) return;
+    if (save.tut[id] === 0) { aim = false; note = b.name + ' unlocks at Level ' + (b.at + 1) + '.'; guide(); return; }
+    if (save.inv[id] <= 0) { aim = false; guide(); buyCard(b); return; }
+    if (id === 'ticket') { aim = !aim; guide(); return; }      // the Ticket is spent when a rider is picked
+    aim = false;
+    if (id === 'undo') {
+      if (!hist.length) { note = 'Nothing to undo yet. Make a spin first.'; guide(); return; }
+      spend('undo');
+      return doUndo();
+    }
+    if (hintOn) return;
+    spend('hint'); hintOn = true;
+    note = 'The glowing arrow is the best spin. Each Hint covers one spin.';
+    guide();
+  }
+  async function doUndo() {
+    var my = run, h = hist.pop(), from = D.rot;
+    if (!h) return;
+    busy = true; over = false; hintOn = false; aim = false; clearGuide();
+    S = h.S;
+    D.cab = S.cab.slice(); D.cnt = S.cnt.slice(); D.q = S.q.slice(); D.nx = S.nx;
+    note = 'Undone, and you got the move back.';
+    hud();
+    await tween(190, function (t) { D.rot = from + (h.rot - from) * ease(t); });
+    if (my !== run) return;
+    D.rot = h.rot;
+    busy = false; guide();
+  }
+  async function doTicket(p) {
+    if (!aim || busy || over || save.inv.ticket <= 0 || !(S.q[p] < L.platforms[p].queue.length)) return;
+    var my = run;
+    busy = true; aim = false; hintOn = false; clearGuide();
+    hist.push({ S: FW.clone(S), rot: D.rot });
+    spend('ticket');
+    var ev = FW.ticket(L, S, p);
+    note = 'That rider boarded with no matching cabin, and it cost no move.';
+    hud(); guide();
+    if (!(await animate(ev, my))) return;
+    finish();
+  }
+  function pick(e) {                                           // Ticket: the tapped queue is the nearest one that still has riders
+    var m = svg.getScreenCTM(), pt = svg.createSVGPoint(), bestP = -1, bestD = Infinity;
+    if (!m) return;
+    pt.x = e.clientX; pt.y = e.clientY; pt = pt.matrixTransform(m.inverse());
+    L.platforms.forEach(function (P, p) {
+      for (var k = 0; k < P.queue.length - S.q[p]; k++) {
+        var a = pos(P.slot, R + Q0 + QS * k), d = Math.hypot(a.x - pt.x, a.y - pt.y);
+        if (d < bestD) { bestD = d; bestP = p; }
+      }
+    });
+    if (bestP >= 0) doTicket(bestP);
+  }
+  function intro() {                                           // first visit to a booster's level: explain it and hand out free ones
+    for (var k = 0; k < BOOST.length; k++) {
+      var b = BOOST[k];
+      if (li < b.at || save.tut[b.id] !== 0) continue;
+      save.tut[b.id] = li + 1; save.inv[b.id] += FREE;
+      persist(); guide();
+      show('<div class="big">' + b.icon + '</div><h2>New booster: ' + b.name + '</h2><p>' + b.intro + ' Here are ' + FREE +
+        ' to try for free. Buy more with coins on the Home screen.</p><div class="row"><button class="primary" id="oClose">Try it</button></div>');
+      return;
     }
   }
+
+  // ---------- home: coins, level road map, booster shop ----------
+  function target() { return save.stars[li] ? progress() : li; }   // the level Play opens: the one in hand, or the next new one
+  function renderHome() {
+    var tg = target(), pr = progress(), n = LEVELS.length, H = n * 80 + 70, pts = [], h = '', i;
+    function at(i) { return { x: Math.round(Math.sin(i * .9) * 95), y: H - 50 - i * 80 }; }   // level 1 at the bottom, winding up
+    for (i = 0; i < n; i++) pts.push(at(i).x + ',' + at(i).y);
+    h += '<div class="map" style="height:' + H + 'px"><svg><polyline points="' + pts.join(' ') + '" fill="none" stroke="rgba(255,255,255,.22)" ' +
+         'stroke-width="6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 13"/></svg>';
+    BOOST.forEach(function (b) {
+      var q = at(b.at), open = save.tut[b.id] !== 0;
+      h += '<span class="chip' + (open ? ' got' : '') + '" style="left:calc(50% + ' + (q.x + (q.x > 0 ? -100 : 100)) + 'px);top:' + q.y + 'px">' +
+           (open ? b.icon : LOCK) + ' ' + b.name + '</span>';
+    });
+    for (i = 0; i < n; i++) {
+      var q = at(i), st = save.stars[i], locked = i > pr;
+      h += '<button data-i="' + i + '" class="' + (locked ? 'lock' : st ? 'done' : '') + (i === tg ? ' cur' : '') + '" style="left:calc(50% + ' + q.x + 'px);top:' + q.y +
+           'px" aria-label="Level ' + (i + 1) + (locked ? ', locked' : st ? ', ' + st + ' of 3 stars' : '') + '">' + (i + 1) +
+           (st ? '<s>' + '★'.repeat(st) + '<i>' + '★'.repeat(3 - st) + '</i></s>' : locked ? '<s>' + LOCK + '</s>' : '') + '</button>';
+    }
+    $('lv').innerHTML = h + '</div>';
+    $('hCoins').textContent = save.coins;
+    $('shop').innerHTML = BOOST.map(function (b) {
+      var open = save.tut[b.id] !== 0;
+      return '<div class="it' + (open ? '' : ' lock') + '"><div class="ic">' + (open ? b.icon : LOCK) + '</div><b>' + b.name + '</b>' + b.what + '<br>' +
+        (open ? 'You have ' + save.inv[b.id] + '<button data-buy="' + b.id + '"' + (save.coins < b.price ? ' disabled' : '') + ' aria-label="Buy ' + b.name + ' for ' + b.price +
+                ' coins"><i class="coin"></i> ' + b.price + '</button>' : 'Unlocks at Level ' + (b.at + 1)) + '</div>';
+    }).join('');
+    $('hPlay').textContent = (tg === li && !over && S.moves > 0 ? 'Continue Level ' : 'Play Level ') + (tg + 1);
+  }
+  function showHome() {
+    hide(); aim = false; guide();
+    homeEl.classList.add('on');
+    renderHome();
+    var box = $('lv'), cur = box.querySelector('.cur');        // bring the level in hand into view
+    if (cur) box.scrollTop = cur.offsetTop - box.clientHeight / 2;
+  }
+  function enter() {                                           // Play: carry on with the level in hand, or open the next one
+    var tg = target();
+    if (tg !== li || over) return load(tg);
+    homeEl.classList.remove('on'); intro();
+  }
+  $('lv').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button') : null, i = b ? parseInt(b.getAttribute('data-i'), 10) : -1;
+    if (i >= 0 && i <= progress()) load(i);
+  });
+  $('shop').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button') : null;
+    if (b) buy(b.getAttribute('data-buy'));
+  });
+  $('boost').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button') : null;
+    if (b) useBoost(b.getAttribute('data-b'));
+  });
 
   // ---------- game flow ----------
   var run = 0;                                                 // goes up on every (re)start; old animations see it and stop
   var LEVEL_KEY = 'fw_greybox_level_v1';
-  function load(i) {
+  function load(i, quiet) {                                    // quiet: set the level up behind the home screen
     run++;
     li = Math.max(0, Math.min(LEVELS.length - 1, i | 0)); L = LEVELS[li]; S = FW.init(L);
     D = { rot: 0, cab: S.cab.slice(), cnt: S.cnt.slice(), q: S.q.slice(), nx: 0 };
     busy = false; over = false; fx = []; fliers = []; tweens = []; t0 = performance.now();
+    hist = []; hintOn = false; aim = false; note = '';
     try { localStorage.setItem(LEVEL_KEY, String(li)); } catch (e) {}
     fit(); rec('starts'); hide(); hud(); tutNote = ''; guide();
+    if (!quiet) { homeEl.classList.remove('on'); intro(); }
   }
   async function play(dir) {
-    if (busy || over || ov.classList.contains('on')) return;   // one spin at a time, and never behind an open card
+    if (busy || over || homeEl.classList.contains('on') || ov.classList.contains('on')) return;   // one spin at a time, and never behind an open card
     var my = run;
-    busy = true; clearGuide();
+    busy = true; hintOn = false; aim = false; note = ''; clearGuide();
+    hist.push({ S: FW.clone(S), rot: D.rot });                 // what Undo goes back to
     var ev = FW.move(L, S, dir), from = D.rot;
     tutNote = ev.some(function (e) { return e.t === 'full'; }) ? 'Full! ' + L.cap + ' riders fill a cabin and it lifts off.'
             : ev.length ? 'Same color, so the rider hops on.' : 'No match there, keep going.';
@@ -397,9 +689,22 @@
     await tween(190, function (t) { D.rot = from + dir * ease(t); });
     if (my !== run) return;
     D.rot = from + dir;
+    if (!(await animate(ev, my))) return;
+    finish();
+  }
+  // Plays the events of a spin or a Ticket. Resolves to true, or to nothing if the level was restarted meanwhile.
+  async function animate(ev, my) {
     for (var i = 0; i < ev.length; i++) {
       var e = ev[i];
-      if (e.t === 'board') {
+      if (e.t === 'ticket') {                                  // the rider walks straight to the hub
+        var a0 = pos(L.platforms[e.p].slot, R + Q0), tk = { color: e.color, x: a0.x, y: a0.y };
+        D.q[e.p]++; fliers.push(tk);
+        await tween(280, function (t) { var k = ease(t); tk.x = a0.x + (CX - a0.x) * k; tk.y = a0.y + (CY - a0.y) * k; });
+        if (my !== run) return;
+        fliers.splice(fliers.indexOf(tk), 1);
+        fx.push({ x: CX, y: CY, color: COLORS[e.color], t0: performance.now() });
+        buzz(20);
+      } else if (e.t === 'board') {
         var a = pos(L.platforms[e.p].slot, R + Q0), fl = { color: e.color, x: a.x, y: a.y };
         D.q[e.p]++; fliers.push(fl);
         await tween(130, function (t) { var b = cab(e.c); fl.x = a.x + (b.x - a.x) * t; fl.y = a.y + (b.y - a.y) * t; });
@@ -429,6 +734,9 @@
         if (my !== run) return;
       }
     }
+    return true;
+  }
+  function finish() {
     // the picture now matches the rules exactly; if it ever does not, redraw from the truth instead of going on wrong
     D.cab = S.cab.slice(); D.cnt = S.cnt.slice(); D.q = S.q.slice(); D.nx = S.nx;
     if (FW.won(L, S)) return win();                         // winning on the very last move still counts
@@ -439,6 +747,10 @@
     over = true;
     var sec = Math.round((performance.now() - t0) / 1000), my = run;
     rec('wins', { moves: S.moves, sec: sec });
+    var stars = S.moves <= L.par ? 3 : S.moves <= L.par + Math.ceil((L.limit - L.par) / 2) ? 2 : 1;
+    lastWin = { stars: stars, gain: Math.max(0, stars - save.stars[li]) * STAR_COINS };   // coins only for stars not earned before
+    save.stars[li] = Math.max(save.stars[li], stars); save.coins += lastWin.gain;
+    persist();
     hud();
     for (var k = 0; k < 6; k++) setTimeout(function (k) {
       if (my === run) fx.push({ x: VB.x + VB.w * (.15 + .7 * Math.random()), y: VB.y + VB.h * (.12 + .5 * Math.random()), color: COLORS[k % 5], t0: performance.now() });
@@ -446,20 +758,22 @@
     setTimeout(function () { if (my === run) winCard(); }, 700 * SPEED);
   }
   function winCard() {
-    var last = li === LEVELS.length - 1;
-    var stars = S.moves <= L.par ? 3 : S.moves <= L.par + Math.ceil((L.limit - L.par) / 2) ? 2 : 1;
+    var last = li === LEVELS.length - 1, stars = lastWin.stars;
     show('<div class="stars">' + '★'.repeat(stars) + '<span style="opacity:.25">' + '★'.repeat(3 - stars) + '</span></div>' +
       '<h2>' + (last ? 'All ' + LEVELS.length + ' levels done!' : li === 1 ? 'Tutorial done!' : 'Level clear!') + '</h2>' +
-      '<p>Every rider is on board. You used ' + S.moves + ' of ' + L.limit + ' moves (fewest possible: ' + L.par + ').</p><div class="row">' +
-      '<button id="oRetry">Replay</button>' +
+      '<p>Every rider is on board. You used ' + S.moves + ' of ' + L.limit + ' moves (fewest possible: ' + L.par + ').</p>' +
+      (lastWin.gain ? '<p class="earn"><i class="coin"></i> +' + lastWin.gain + ' coins</p>' : '') + '<div class="row">' +
+      '<button id="oHome">Home</button><button id="oRetry">Replay</button>' +
       (last ? '<button class="primary" id="oStats">See stats</button>' : '<button class="primary" id="oNext">Next level</button>') + '</div>');
   }
   function fail(msg, kind) {
     over = true; rec(kind);
-    var waiting = 0;
+    var waiting = 0, undo = save.tut.undo !== 0 && save.inv.undo > 0 && hist.length > 0;
     for (var p = 0; p < L.platforms.length; p++) waiting += L.platforms[p].queue.length - S.q[p];
     show('<h2>' + msg + '</h2><p>' + waiting + (waiting === 1 ? ' rider was' : ' riders were') + ' still waiting. This level can be done in ' + L.par +
-      ' moves, and you get ' + L.limit + '.</p><div class="row"><button class="primary" id="oRetry">Try again</button></div>');
+      ' moves, and you get ' + L.limit + '.</p><div class="row"><button id="oHome">Home</button>' +
+      (undo ? '<button id="oUndo">' + BY.undo.icon + ' Undo last spin (' + save.inv.undo + ')</button>' : '') +
+      '<button class="primary" id="oRetry">Try again</button></div>');
   }
   function showStats() {
     if (!statsOpen()) back = ov.classList.contains('on') ? { html: card.innerHTML, cls: card.className } : null;
@@ -471,31 +785,40 @@
     card.className = 'card stats';
     card.innerHTML = '<h2>Play-test stats</h2><p>Saved in this browser only.</p><div class="tablewrap"><table><thead><tr><th>Level</th><th>Times started</th><th>Wins</th>' +
       '<th>Ran out of moves</th><th>Best moves / fewest possible</th><th>Time to first win</th></tr></thead><tbody>' + rows +
-      '</tbody></table></div><div class="row"><button id="oCopy">Copy</button><button id="oReset">Reset stats</button><button class="primary" id="oClose">Close</button></div>';
+      '</tbody></table></div><div class="row"><button id="oCopy">Copy</button><button id="oReset">Reset stats</button><button id="oWipe">Reset progress</button><button class="primary" id="oClose">Close</button></div>';
     ov.classList.add('on');
     var row = card.querySelector('tr.cur');                      // bring the current level's row into view
     if (row) card.querySelector('.tablewrap').scrollTop = Math.max(0, row.offsetTop - 80);
   }
 
-  document.getElementById('bL').onclick = function () { play(-1); };
-  document.getElementById('bR').onclick = function () { play(1); };
-  document.getElementById('bRetry').onclick = function () { load(li); };
-  document.getElementById('bStats').onclick = showStats;
+  $('bL').onclick = function () { play(-1); };
+  $('bR').onclick = function () { play(1); };
+  $('bRetry').onclick = function () { load(li); };
+  $('bStats').onclick = showStats;
+  $('bHome').onclick = showHome;
+  $('hPlay').onclick = enter;
   svg.addEventListener('click', function (e) {
+    if (aim) return pick(e);
     var r = svg.getBoundingClientRect();
     play(e.clientX - r.left > r.width / 2 ? 1 : -1);
   });
   window.addEventListener('keydown', function (e) {
-    if (e.key === 'ArrowRight') play(1);
+    if (homeEl.classList.contains('on')) return;
+    if (e.key === 'Escape' && aim) { aim = false; guide(); }
+    else if (e.key === 'ArrowRight') play(1);
     else if (e.key === 'ArrowLeft') play(-1);
     else if ((e.key === 'r' || e.key === 'R') && !e.ctrlKey && !e.metaKey && !e.altKey) load(li);
   });
 
   window.__fw = { get state() { return { li: li, S: S, D: D, L: L, busy: busy, over: over, run: run }; }, play: play, load: load,
-                  set speed(v) { SPEED = v; }, get speed() { return SPEED; } };
+                  set speed(v) { SPEED = v; }, get speed() { return SPEED; },
+                  get save() { return save; }, get aim() { return aim; }, get hintOn() { return hintOn; }, boosters: BOOST,
+                  setSave: function (o) { save = cleanSave(o); persist(); bar(); guide(); if (homeEl.classList.contains('on')) renderHome(); },
+                  boost: useBoost, ticket: doTicket, home: showHome };
   var saved = 0;
   try { saved = parseInt(localStorage.getItem(LEVEL_KEY), 10); } catch (e) {}
-  load(saved >= 0 && saved < LEVELS.length ? saved : 0);
+  load(saved >= 0 && saved < LEVELS.length ? saved : 0, true);
+  showHome();
   requestAnimationFrame(draw);
 })();
 </script>
