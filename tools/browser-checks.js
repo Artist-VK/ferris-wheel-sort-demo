@@ -13,6 +13,7 @@ window.runFerrisChecks = async function () {
   function pay(stars) { return CF.coins.clear + stars * CF.coins.star; }   // coins for a first win
   function restart() { $('bSet').click(); $('oRetry').click(); }       // Restart, Home and Stats live in Settings
   function openStats() { $(($('home').classList.contains('on') ? 'bSetH' : 'bSet')).click(); $('oStats').click(); }
+  function toastText() { return $('toast').classList.contains('on') ? $('toast').textContent : ''; }
   function bb(id) { return document.querySelector('#boost button[data-b="' + id + '"]'); }
   function boarded(st) { return st.S.q.reduce(function (a, v) { return a + v; }, 0); }
   var passed = 0, failures = [];
@@ -215,6 +216,9 @@ window.runFerrisChecks = async function () {
     check('a new player has no coins and no booster row', fw.save.coins === 0 && !$('boost').classList.contains('on'));
     var wrong = -best(fw.state.L, fw.state.S);
     await fw.play(wrong); $(wrong > 0 ? 'bR' : 'bL').click(); await settle();
+    check('a refused tap dims the screen and repeats the instruction', /glowing button/.test(toastText()), toastText());
+    $('toast').click();
+    check('tapping the dimmed screen closes the message', !toastText());
     check('level 1 is a forced tutorial: the other spin button does nothing', fw.state.S.moves === 0 && $(wrong > 0 ? 'bL' : 'bR').classList.contains('glow'), 'moves=' + fw.state.S.moves);
     $(wrong > 0 ? 'bL' : 'bR').click(); await settle();
     check('...and the glowing button spins', fw.state.S.moves === 1);
@@ -245,10 +249,11 @@ window.runFerrisChecks = async function () {
     check('no spin while the booster card is open', fw.state.S.moves === 0);
     $('oClose').click();
     bb('undo').click();
-    check('Undo with nothing to undo is not spent', fw.save.inv.undo === 2);
+    check('Undo with nothing to undo is not spent, and says why in a toast', fw.save.inv.undo === 2 && /Nothing to undo/.test(toastText()), toastText());
     bb('hint').click();
     check('a locked booster cannot be used', fw.save.inv.hint === 0 && !fw.hintOn);
     await fw.play(1);
+    check('a spin clears the toast', !toastText());
     check('after the first spin the tutorial points at Undo', bb('undo').classList.contains('glow'));
     await fw.play(1); await fw.play(-1); $('bL').click(); await settle();
     check('the Undo tutorial is forced: no second spin until Undo is tapped', fw.state.S.moves === 1, 'moves=' + fw.state.S.moves);
@@ -331,6 +336,9 @@ window.runFerrisChecks = async function () {
 
     fw.setSave({ coins: PRICE.undo + PRICE.hint + 5, tut: { undo: -1, hint: -1 } });
     fw.load(8);
+    bb('ticket').click();
+    check('a locked booster says when it unlocks, in a toast', /Ticket unlocks at Level 12/.test(toastText()) && !fw.aim, toastText());
+    $('toast').click();
     $('gCoins').click();
     check('tapping the coins in a level opens the booster shop', cardTitle() === 'Boosters' && document.querySelectorAll('#card [data-buy]').length === 2);
     document.querySelector('#card [data-buy="hint"]').click();

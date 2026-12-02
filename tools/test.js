@@ -308,7 +308,7 @@ section = 'page';
   check('loads logic.js, then levels.js, then its own script', a > 0 && a < b && inline.length === 1 && b < html.indexOf(inline[0]));
   const js = inline.length ? inline[0].replace(/^<script>|<\/script>$/g, '') : '';
   try { new vm.Script(js); check('script parses', true); } catch (e) { check('script parses', false, e.message); }
-  for (const id of ['svg', 'hint', 'moves', 'lvl', 'bL', 'bR', 'bSet', 'bSetH', 'lv', 'ov', 'card', 'boost', 'home', 'hPlay', 'hCoins', 'shop']) check('has #' + id, html.includes('id="' + id + '"'));
+  for (const id of ['svg', 'hint', 'moves', 'lvl', 'bL', 'bR', 'bSet', 'bSetH', 'lv', 'ov', 'card', 'boost', 'home', 'toast', 'hPlay', 'hCoins', 'shop']) check('has #' + id, html.includes('id="' + id + '"'));
   check('does not hard-code the level count', !/All 10 levels|\/ 10\b/.test(html));
   check('old animations stop when a level restarts (run token)', /var my = run/.test(js) && (js.match(/if \(my !== run\) return;/g) || []).length >= 6);
   check('no spin is accepted while a card is open', /ov\.classList\.contains\('on'\)\) return/.test(js));

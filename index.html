@@ -140,8 +140,17 @@
   #moves.glow b { animation: blink .8s ease-in-out infinite; }
   @media (prefers-reduced-motion: reduce) { #ctl button.glow, #boost button.glow, #ctl button.glow::after, #boost button.glow::after,
     #moves.glow b, .stars { animation: none; } #boost button.glow { box-shadow: 0 0 0 3px #fff; } }
-  @keyframes nope { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
-  #hint.nope { animation: nope .3s; color: #fff; }
+  /* toast: the screen dims and only the message stands out, with a small nudge */
+  #toast { position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; padding: 24px;
+    background: rgba(12, 7, 36, .74); cursor: pointer; }
+  #toast.on { display: flex; animation: dim .16s ease-out; }
+  #toast div { max-width: 360px; padding: 16px 22px; border-radius: 20px; border: 2px solid var(--gold); color: #fff;
+    background: linear-gradient(180deg, #4a3199, #33207a); font-size: 19px; font-weight: 500; line-height: 1.35; text-align: center; text-wrap: balance;
+    box-shadow: 0 0 0 6px rgba(255, 201, 74, .18), 0 0 34px rgba(255, 201, 74, .35), 0 18px 40px rgba(0, 0, 0, .55); animation: nudge .5s ease-out; }
+  @keyframes dim { from { opacity: 0; } }
+  @keyframes nudge { 0% { transform: scale(.86); opacity: 0; } 30% { transform: scale(1.04) translateX(-7px); opacity: 1; }
+    50% { transform: translateX(6px); } 70% { transform: translateX(-3px); } 100% { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { #toast.on, #toast div { animation: none; } }
   @media (max-width: 380px) { #hud { font-size: 13px; padding: 8px 10px; gap: 5px; } #hud button { padding: 6px 9px; } #lvl { padding: 6px 9px; }
     #moves { padding: 3px 10px; } #gCoins { padding: 5px 9px 5px 6px; }
     #hud > span:last-child { display: flex; gap: 4px; white-space: nowrap; }
@@ -192,6 +201,7 @@
   <div id="lv"></div>
   <div id="hbot"><div id="shop" class="shop"></div><button id="hPlay">Play</button></div>
 </div></div>
+<div id="toast" role="status" aria-live="polite"><div></div></div>
 <script src="logic.js"></script>
 <script src="levels.js"></script>
 <script src="boosters.js"></script>
@@ -515,11 +525,18 @@
     $(dir > 0 ? 'bR' : 'bL').classList.add('glow');
     for (var k = 1; k <= L.n && !tut; k++) tut = boardsAt(S.off + dir * k);
   }
-  function nope() {                                            // a tap the tutorial does not allow: shake the instruction
-    var el = $('hint');
-    el.classList.remove('nope'); void el.offsetWidth; el.classList.add('nope');
+  // A toast dims the whole screen and shows one message. It goes away by itself, or on a tap.
+  var toastT = 0;
+  function toast(html) {
+    var el = $('toast');
+    el.firstChild.innerHTML = html;
+    el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');   // restart the nudge if one is already up
     buzz(40);
+    clearTimeout(toastT);
+    toastT = setTimeout(hideToast, 2000);
   }
+  function hideToast() { clearTimeout(toastT); $('toast').classList.remove('on'); }
+  function nope() { toast($('hint').innerHTML); }              // a tap the tutorial does not allow: repeat the instruction
   function clearGuide() {
     tut = null; lock = null;
     $('bL').classList.remove('glow');
@@ -594,12 +611,12 @@
     var b = BY[id];
     if (!b || busy || over || homeEl.classList.contains('on') || ov.classList.contains('on')) return;
     if (lock && (lock.dir || lock.pick || (lock.boost || lock.only) !== id)) return nope();
-    if (save.tut[id] === 0) { aim = false; note = b.name + ' unlocks at Level ' + (b.at + 1) + '.'; guide(); return; }
+    if (save.tut[id] === 0) { aim = false; guide(); toast(b.name + ' unlocks at Level ' + (b.at + 1) + '.'); return; }
     if (save.inv[id] <= 0) { aim = false; guide(); buyCard(b); return; }
     if (id === 'ticket') { aim = !aim; guide(); return; }      // the Ticket is spent when a rider is picked
     aim = false;
     if (id === 'undo') {
-      if (!hist.length) { note = 'Nothing to undo yet. Make a spin first.'; guide(); return; }
+      if (!hist.length) { guide(); toast('Nothing to undo yet. Make a spin first.'); return; }
       spend('undo');
       return doUndo();
     }
@@ -723,7 +740,7 @@
     li = Math.max(0, Math.min(LEVELS.length - 1, i | 0)); L = LEVELS[li]; S = FW.init(L);
     D = { rot: 0, cab: S.cab.slice(), cnt: S.cnt.slice(), q: S.q.slice(), nx: 0 };
     busy = false; over = false; fx = []; fliers = []; tweens = []; t0 = performance.now();
-    hist = []; hintOn = false; tutHint = false; aim = false; note = '';
+    hist = []; hintOn = false; tutHint = false; aim = false; note = ''; hideToast();
     try { localStorage.setItem(LEVEL_KEY, String(li)); } catch (e) {}
     fit(); rec('starts'); hide(); hud(); tutNote = ''; guide();
     if (!quiet) { homeEl.classList.remove('on'); intro(); }
@@ -732,7 +749,7 @@
     if (busy || over || homeEl.classList.contains('on') || ov.classList.contains('on')) return;   // one spin at a time, and never behind an open card
     if (lock && (lock.boost || lock.pick || (lock.dir && lock.dir !== dir))) return nope();   // a tutorial step is waiting
     var my = run;
-    busy = true; hintOn = false; tutHint = false; aim = false; note = ''; clearGuide();
+    busy = true; hintOn = false; tutHint = false; aim = false; note = ''; clearGuide(); hideToast();
     hist.push({ S: FW.clone(S), rot: D.rot });                 // what Undo goes back to
     var ev = FW.move(L, S, dir), from = D.rot;
     tutNote = ev.some(function (e) { return e.t === 'full'; }) ? 'Full! ' + L.cap + ' riders fill a cabin and it lifts off.'
@@ -843,6 +860,7 @@
 
   $('bL').onclick = function () { play(-1); };
   $('bR').onclick = function () { play(1); };
+  $('toast').onclick = hideToast;
   $('bSet').onclick = showSettings;
   $('bSetH').onclick = showSettings;
   $('gCoins').onclick = function () { if (!ov.classList.contains('on')) showShop(); };
