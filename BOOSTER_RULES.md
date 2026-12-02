@@ -84,7 +84,7 @@ and is never blocked, because retrying is free.
 
 | # | Rule |
 |---|------|
-| E1 | The coin balance is always visible: on the home screen and during a level. It updates as soon as coins are earned or spent. |
+| E1 | The coin balance is always visible: on the home screen and during a level. It updates as soon as coins are earned or spent. Tapping it during a level opens the booster shop, so nobody has to leave a level to buy. |
 | E2 | Every booster button shows how many are left. An empty one shows "+" and opens a buy card that states the price and the balance. |
 | E3 | Saved coins, stars and boosters are checked on load: broken or hostile values never stop the game from starting. |
 

@@ -308,7 +308,7 @@ section = 'page';
   check('loads logic.js, then levels.js, then its own script', a > 0 && a < b && inline.length === 1 && b < html.indexOf(inline[0]));
   const js = inline.length ? inline[0].replace(/^<script>|<\/script>$/g, '') : '';
   try { new vm.Script(js); check('script parses', true); } catch (e) { check('script parses', false, e.message); }
-  for (const id of ['svg', 'hint', 'moves', 'lvl', 'bL', 'bR', 'bRetry', 'bStats', 'lv', 'ov', 'card', 'boost', 'home', 'bHome', 'hPlay', 'hCoins', 'shop']) check('has #' + id, html.includes('id="' + id + '"'));
+  for (const id of ['svg', 'hint', 'moves', 'lvl', 'bL', 'bR', 'bSet', 'bSetH', 'lv', 'ov', 'card', 'boost', 'home', 'hPlay', 'hCoins', 'shop']) check('has #' + id, html.includes('id="' + id + '"'));
   check('does not hard-code the level count', !/All 10 levels|\/ 10\b/.test(html));
   check('old animations stop when a level restarts (run token)', /var my = run/.test(js) && (js.match(/if \(my !== run\) return;/g) || []).length >= 6);
   check('no spin is accepted while a card is open', /ov\.classList\.contains\('on'\)\) return/.test(js));
@@ -317,6 +317,7 @@ section = 'page';
   check('storage access is wrapped so private mode cannot break the game', (js.match(/localStorage/g) || []).length === (js.match(/try \{[^}]*localStorage/g) || []).length);
   check('shows a message instead of a blank screen if the game files fail to load', /could not load/.test(js));
   check('the Stuck state is gone', !/Stuck/.test(html));
+  check('Restart, Home and Stats live in Settings, not on the HUD', !/id="b(Retry|Home|Stats)"/.test(html) && ['oRetry', 'oHome', 'oStats', 'oBuzz'].every(id => js.includes('id="' + id + '"')));
   check('no spin is accepted behind the home screen', /homeEl\.classList\.contains\('on'\) \|\| ov\.classList\.contains\('on'\)\) return/.test(js));
   const c = html.indexOf('<script src="boosters.js">');
   check('loads boosters.js after levels.js and before its own script', c > b && c < html.indexOf(inline[0]));

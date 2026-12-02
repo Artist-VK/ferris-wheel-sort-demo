@@ -11,6 +11,8 @@ window.runFerrisChecks = async function () {
   var CF = window.FW_BOOST, PRICE = {};
   CF.boosters.forEach(function (b) { PRICE[b.id] = b.price; });
   function pay(stars) { return CF.coins.clear + stars * CF.coins.star; }   // coins for a first win
+  function restart() { $('bSet').click(); $('oRetry').click(); }       // Restart, Home and Stats live in Settings
+  function openStats() { $(($('home').classList.contains('on') ? 'bSetH' : 'bSet')).click(); $('oStats').click(); }
   function bb(id) { return document.querySelector('#boost button[data-b="' + id + '"]'); }
   function boarded(st) { return st.S.q.reduce(function (a, v) { return a + v; }, 0); }
   var passed = 0, failures = [];
@@ -40,7 +42,7 @@ window.runFerrisChecks = async function () {
     fw.play(1); fw.play(1); fw.play(-1);
     await settle();
     check('three taps in the same instant count as one spin', fw.state.S.moves === 1, 'moves=' + fw.state.S.moves);
-    fw.load(2); $('bStats').click();
+    fw.load(2); openStats();
     await fw.play(1); $('bR').click();
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
     await settle();
@@ -58,7 +60,7 @@ window.runFerrisChecks = async function () {
     check('tapping the right side of the wheel spins clockwise', fw.state.S.off === 1);
     $('svg').dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: box.left + box.width * .2, clientY: box.top + box.height / 2 })); await settle();
     check('tapping the left side spins counter-clockwise', fw.state.S.off === 0);
-    $('bRetry').click();
+    restart();
     check('Restart button gives a fresh level', fresh(fw.state));
     fw.home();
     check('Home opens the home screen', $('home').classList.contains('on'));
@@ -89,7 +91,7 @@ window.runFerrisChecks = async function () {
       for (var m = 0; m < target.pre.length; m++) await fw.play(target.pre[m]);
       fw.speed = 1; fw.play(target.d);
       await wait(delays[k]);
-      $('bRetry').click();
+      restart();
       await wait(1900);                                        // long enough for any left-over animation step to fire
       check('restart ' + delays[k] + 'ms into a spin leaves a clean level', fresh(fw.state), JSON.stringify({ q: fw.state.D.q, cnt: fw.state.D.cnt, nx: fw.state.D.nx, moves: fw.state.S.moves, busy: fw.state.busy }));
     }
@@ -164,18 +166,42 @@ window.runFerrisChecks = async function () {
     check('stats table has a heading for every column', document.querySelectorAll('#card thead th').length === 6 && document.querySelectorAll('#card tbody tr').length === LEVELS.length);
     $('oClose').click();
     check('closing stats brings the win card back', /All \d+ levels done/.test(cardTitle()) && !!$('oRetry'));
-    $('bStats').click(); $('bStats').click(); $('oReset').click(); $('oClose').click();
+    openStats(); openStats(); $('oReset').click(); $('oClose').click();
     check('opening stats twice and resetting still returns to the win card', /All \d+ levels done/.test(cardTitle()), cardTitle());
     $('oRetry').click();
     check('"Replay" restarts the last level', fw.state.li === LEVELS.length - 1 && fresh(fw.state));
     fw.load(0);
     guard = 0;
     while (!fw.state.over && guard++ < 40) await fw.play(best(fw.state.L, fw.state.S));
-    $('bStats').click();                                       // stats opened before the win card appears
+    openStats();                                       // stats opened before the win card appears
     await wait(60);
     check('a win that arrives while stats are open does not replace them', !!document.querySelector('#card.stats'));
     $('oClose').click();
     check('...and is shown as soon as stats close', /clear/i.test(cardTitle()) && !!$('oNext'), cardTitle());
+
+    // ---- 6a. settings: Restart, Home, Stats and the vibration switch
+    fw.setSave(DONE); fw.load(2);
+    await fw.play(1); await settle();
+    $('bSet').click();
+    check('Settings in a level offers Restart, Home, Stats and Vibration', cardTitle() === 'Settings' && !!$('oRetry') && !!$('oHome') && !!$('oStats') && !!$('oBuzz'));
+    await fw.play(1); await settle();
+    check('no spin is accepted while Settings is open', fw.state.S.moves === 1);
+    $('oClose').click();
+    check('closing Settings returns to the level as it was', !cardTitle() && fw.state.S.moves === 1);
+    $('bSet').click(); $('oBuzz').click();
+    check('the vibration switch turns off and is saved', fw.save.buzz === false && /Off/.test($('oBuzz').textContent) && JSON.parse(localStorage.getItem(SAVE)).buzz === false);
+    $('oBuzz').click();
+    check('...and back on', fw.save.buzz === true && /On/.test($('oBuzz').textContent));
+    $('oRetry').click();
+    check('Restart in Settings gives a fresh level', fresh(fw.state) && !cardTitle());
+    $('bSet').click(); $('oHome').click();
+    check('Home in Settings opens the home screen', $('home').classList.contains('on') && !cardTitle());
+    $('bSetH').click();
+    check('Settings on the home screen has no Restart or Home', cardTitle() === 'Settings' && !$('oRetry') && !$('oHome') && !!$('oStats'));
+    $('oStats').click();
+    check('Stats open from Settings', !!document.querySelector('#card.stats table'));
+    $('oClose').click();
+    check('...and Close returns to the home screen', !cardTitle() && $('home').classList.contains('on'));
 
     // ---- 6b. coins, the road map lock, and the three boosters with their tutorials
     async function winLevel(waste) {
@@ -303,6 +329,18 @@ window.runFerrisChecks = async function () {
     await wait(40);
     check('Tickets alone can clear a level, and that counts as a win', /clear/i.test(cardTitle()) && fw.state.S.moves === 0 && inSync(fw.state), cardTitle());
 
+    fw.setSave({ coins: PRICE.undo + PRICE.hint + 5, tut: { undo: -1, hint: -1 } });
+    fw.load(8);
+    $('gCoins').click();
+    check('tapping the coins in a level opens the booster shop', cardTitle() === 'Boosters' && document.querySelectorAll('#card [data-buy]').length === 2);
+    document.querySelector('#card [data-buy="hint"]').click();
+    check('buying there adds the booster and updates every coin display', fw.save.inv.hint === 1 && fw.save.coins === PRICE.undo + 5 && $('gCoins').textContent.trim() === String(PRICE.undo + 5) &&
+      document.querySelector('#card .coins').textContent.trim() === String(PRICE.undo + 5) && bb('hint').querySelector('.n').textContent === '1');
+    document.querySelector('#card [data-buy="undo"]').click();
+    check('...and Buy switches off when coins run short', fw.save.coins === 5 && document.querySelector('#card [data-buy="undo"]').disabled && document.querySelector('#card [data-buy="hint"]').disabled);
+    $('oClose').click();
+    check('closing the shop returns to the level untouched', !cardTitle() && fresh(fw.state));
+
     if (lastMove) {
       fw.setSave({ tut: DONE.tut });
       fw.load(lastMove.li);
@@ -350,7 +388,7 @@ window.runFerrisChecks = async function () {
         out.li2 = w.__fw.state.li;
         if (w.document.getElementById('oClose')) w.document.getElementById('oClose').click();   // a booster card, if this level introduces one
         await w.__fw.play(best(w.__fw.state.L, w.__fw.state.S));   // levels 1-2 are a forced tutorial: only the best spin counts
-        w.document.getElementById('bStats').click();
+        w.document.getElementById('bSet').click(); w.document.getElementById('oStats').click();
         out.ok = w.__fw.state.S.moves === 1 && !!w.document.querySelector('#card.stats tbody tr');
       } catch (e) { out.err = String(e); }
       f.remove();

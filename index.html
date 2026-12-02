@@ -82,20 +82,28 @@
     white-space: nowrap; background: #251758; border: 1px dashed var(--line); color: var(--dim); }
   #lv .chip.got { border-style: solid; border-color: var(--gold); color: var(--gold); }
   #hbot { padding: 8px 14px 16px; }
-  #shop { display: flex; gap: 8px; margin-bottom: 12px; }
-  #shop .it { flex: 1; min-width: 0; padding: 8px 6px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line);
+  .shop { display: flex; gap: 8px; margin-bottom: 12px; }
+  .shop .it { flex: 1; min-width: 0; padding: 8px 6px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line);
     text-align: center; font-size: 12px; line-height: 1.35; color: var(--dim); }
-  #shop .it b { display: block; color: var(--ink); font-size: 15px; font-weight: 600; }
-  #shop .ic { font-size: 24px; line-height: 1.15; }
-  #shop .it.lock { opacity: .6; }
-  #shop button { width: 100%; margin-top: 6px; padding: 6px 4px; border: 0; font-weight: 600; color: #4a2a05;
+  .shop .it b { display: block; color: var(--ink); font-size: 15px; font-weight: 600; }
+  .shop .ic { font-size: 24px; line-height: 1.15; }
+  .shop .it.lock { opacity: .6; }
+  .shop button { width: 100%; margin-top: 6px; padding: 6px 4px; border: 0; font-weight: 600; color: #4a2a05;
     background: linear-gradient(180deg, #ffe08a, #ffb53d); box-shadow: 0 3px 0 var(--gold-d); }
-  #shop button:disabled { opacity: .45; cursor: default; }
+  .shop button:disabled { opacity: .45; cursor: default; }
   #hPlay { width: 100%; padding: 14px 0; border: 0; border-radius: 20px; font-size: 22px; font-weight: 600; color: #4a2a05;
     background: linear-gradient(180deg, #ffe08a, #ffb53d); box-shadow: 0 6px 0 var(--gold-d), 0 12px 18px rgba(0, 0, 0, .35); }
   #ov { position: fixed; z-index: 10; inset: 0; background: rgba(12, 7, 36, .8); display: none; align-items: center;
     justify-content: center; text-align: center; overflow: auto; }
   #ov .big { font-size: 52px; line-height: 1.1; }
+  /* settings and the in-level shop: utility cards */
+  #hudR { display: flex; align-items: center; gap: 8px; }
+  #bSet, #bSetH { padding: 4px 9px; font-size: 19px; line-height: 1.25; }
+  #ov .card.set { box-sizing: border-box; width: calc(100% - 32px); max-width: 340px; }
+  #ov .col { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+  #ov .col button { padding: 13px 18px; font-size: 17px; border-radius: 16px; }
+  #ov .card.buy .shop { margin: 4px 0 16px; text-align: center; }
+  #ov .card.buy .shop button { padding: 7px 4px; }
   #ov p.earn { margin: -8px 0 16px; font-size: 20px; font-weight: 600; color: var(--gold); }
   #ov.on { display: flex; }
   #ov .card { padding: 24px 22px; margin: 16px; max-width: 400px; border-radius: 24px; border: 1px solid var(--line);
@@ -163,8 +171,7 @@
   <div id="hud">
     <span id="lvl">Level 1</span>
     <span id="moves">Moves <b>0</b></span>
-    <span class="coins" id="gCoins" title="Coins"><i class="coin"></i><b>0</b></span>
-    <span><button id="bHome">Home</button> <button id="bRetry">Restart</button></span>
+    <span id="hudR"><button class="coins" id="gCoins" aria-label="Coins. Open the booster shop"><i class="coin"></i><b>0</b></button><button id="bSet" aria-label="Settings">&#9881;&#65039;</button></span>
   </div>
   <div id="hint"></div>
   <div id="stage">
@@ -180,10 +187,10 @@
 <div id="home"><div class="in">
   <div id="htop">
     <h1>Ferris Wheel Sort</h1>
-    <span><span class="coins" title="Coins"><i class="coin"></i><b id="hCoins">0</b></span><button id="bStats" title="Play-test stats">Stats</button></span>
+    <span><span class="coins" title="Coins"><i class="coin"></i><b id="hCoins">0</b></span><button id="bSetH" aria-label="Settings">&#9881;&#65039;</button></span>
   </div>
   <div id="lv"></div>
-  <div id="hbot"><div id="shop"></div><button id="hPlay">Play</button></div>
+  <div id="hbot"><div id="shop" class="shop"></div><button id="hPlay">Play</button></div>
 </div></div>
 <script src="logic.js"></script>
 <script src="levels.js"></script>
@@ -245,9 +252,10 @@
   try { save = JSON.parse(localStorage.getItem(SAVE)); } catch (e) { save = null; }
   function whole(v) { v = Math.floor(Number(v)); return v > 0 && isFinite(v) ? v : 0; }
   function cleanSave(o) {                                      // never trust what was stored
-    var had = !!o && typeof o === 'object' && !Array.isArray(o), s = { coins: 0, stars: [], inv: {}, tut: {} };
+    var had = !!o && typeof o === 'object' && !Array.isArray(o), s = { coins: 0, stars: [], inv: {}, tut: {}, buzz: true };
     if (!had) o = {};
     s.coins = whole(o.coins);
+    s.buzz = o.buzz !== false;                                 // setting: vibration, on unless switched off
     for (var i = 0; i < LEVELS.length; i++)                    // no save yet: levels already won in the stats stay open
       s.stars[i] = had ? Math.min(3, whole(o.stars && o.stars[i])) : (stats[i] && stats[i].wins ? 1 : 0);
     BOOST.forEach(function (b) {
@@ -402,7 +410,7 @@
     if (!SPEED) { fn(1); return Promise.resolve(); }
     return new Promise(function (res) { tweens.push({ t0: performance.now(), d: d * SPEED, fn: fn, done: res }); });
   }
-  function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+  function buzz(ms) { try { if (save.buzz && navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
   function sleep(ms) { return SPEED ? new Promise(function (res) { setTimeout(res, ms * SPEED); }) : Promise.resolve(); }
   function ease(t) { return t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
 
@@ -431,15 +439,33 @@
     $('boost').className = any ? 'on' : '';
   }
   var back = null;                                             // the result card hidden behind the stats, if any
-  function statsOpen() { return ov.classList.contains('on') && card.classList.contains('stats'); }
+  function utilOpen() { return ov.classList.contains('on') && (card.classList.contains('stats') || card.classList.contains('set')); }
+  function openUtil(html, cls) {                               // Settings, Stats, Shop: opened on top of whatever card is showing
+    if (!utilOpen()) back = ov.classList.contains('on') ? { html: card.innerHTML, cls: card.className } : null;
+    card.className = 'card ' + cls; card.innerHTML = html; ov.classList.add('on');
+  }
+  function showSettings() {
+    var inLevel = !homeEl.classList.contains('on');
+    openUtil('<h2>Settings</h2><div class="col">' +
+      (inLevel ? '<button id="oRetry">Restart level</button><button id="oHome">Home</button>' : '') +
+      '<button id="oBuzz" role="switch" aria-checked="' + save.buzz + '">Vibration: ' + (save.buzz ? 'On' : 'Off') + '</button>' +
+      '<button id="oStats">Play-test stats</button>' +
+      '<button class="primary" id="oClose">Close</button></div>', 'set');
+  }
+  function showShop() {                                        // buy boosters without leaving the level
+    openUtil('<h2>Boosters</h2><p><span class="coins"><i class="coin"></i><b>' + save.coins + '</b></span></p><div class="shop">' + shopHtml() +
+      '</div><div class="row"><button class="primary" id="oClose">Close</button></div>', 'set buy');
+  }
   function show(html, cls) {
-    if (statsOpen() && cls !== 'stats') { back = { html: html, cls: 'card' }; return; }   // a result arrived while stats are open: show it on Close
+    if (utilOpen()) { back = { html: html, cls: 'card' + (cls ? ' ' + cls : '') }; return; }   // a result arrived behind Settings or Stats: show it on Close
     card.className = 'card' + (cls ? ' ' + cls : ''); card.innerHTML = html; ov.classList.add('on');
   }
   function hide() { ov.classList.remove('on'); back = null; }
   card.addEventListener('click', function (e) {
-    var id = e.target.id;
-    if (id === 'oRetry') load(li);
+    var id = e.target.id, item = e.target.closest ? e.target.closest('[data-buy]') : null;
+    if (item) buy(item.getAttribute('data-buy'));
+    else if (id === 'oBuzz') { save.buzz = !save.buzz; persist(); buzz(30); showSettings(); }
+    else if (id === 'oRetry') load(li);
     else if (id === 'oNext') load(Math.min(li + 1, LEVELS.length - 1));
     else if (id === 'oStats') showStats();
     else if (id === 'oHome') showHome();
@@ -553,6 +579,7 @@
     save.coins -= b.price; save.inv[id]++;
     persist(); hud();
     if (homeEl.classList.contains('on')) renderHome();
+    if (ov.classList.contains('on') && card.classList.contains('buy')) showShop();
     return true;
   }
   function buyCard(b) {
@@ -633,6 +660,14 @@
 
   // ---------- home: coins, level road map, booster shop ----------
   function target() { return save.stars[li] ? progress() : li; }   // the level Play opens: the one in hand, or the next new one
+  function shopHtml() {
+    return BOOST.map(function (b) {
+      var open = save.tut[b.id] !== 0;
+      return '<div class="it' + (open ? '' : ' lock') + '"><div class="ic">' + (open ? b.icon : LOCK) + '</div><b>' + b.name + '</b>' + b.what + '<br>' +
+        (open ? 'You have ' + save.inv[b.id] + '<button data-buy="' + b.id + '"' + (save.coins < b.price ? ' disabled' : '') + ' aria-label="Buy ' + b.name + ' for ' + b.price +
+                ' coins"><i class="coin"></i> ' + b.price + '</button>' : 'Unlocks at Level ' + (b.at + 1)) + '</div>';
+    }).join('');
+  }
   function renderHome() {
     var tg = target(), pr = progress(), n = LEVELS.length, H = n * 80 + 70, pts = [], h = '', i;
     function at(i) { return { x: Math.round(Math.sin(i * .9) * 95), y: H - 50 - i * 80 }; }   // level 1 at the bottom, winding up
@@ -652,12 +687,7 @@
     }
     $('lv').innerHTML = h + '</div>';
     $('hCoins').textContent = save.coins;
-    $('shop').innerHTML = BOOST.map(function (b) {
-      var open = save.tut[b.id] !== 0;
-      return '<div class="it' + (open ? '' : ' lock') + '"><div class="ic">' + (open ? b.icon : LOCK) + '</div><b>' + b.name + '</b>' + b.what + '<br>' +
-        (open ? 'You have ' + save.inv[b.id] + '<button data-buy="' + b.id + '"' + (save.coins < b.price ? ' disabled' : '') + ' aria-label="Buy ' + b.name + ' for ' + b.price +
-                ' coins"><i class="coin"></i> ' + b.price + '</button>' : 'Unlocks at Level ' + (b.at + 1)) + '</div>';
-    }).join('');
+    $('shop').innerHTML = shopHtml();
     $('hPlay').textContent = (tg === li && !over && S.moves > 0 ? 'Continue Level ' : 'Play Level ') + (tg + 1);
   }
   function showHome() {
@@ -799,26 +829,23 @@
       '<button class="primary" id="oRetry">Try again</button></div>');
   }
   function showStats() {
-    if (!statsOpen()) back = ov.classList.contains('on') ? { html: card.innerHTML, cls: card.className } : null;
     var rows = LEVELS.map(function (lv, i) {
       var s = stats[i] || {};
       return '<tr' + (i === li ? ' class="cur"' : '') + '><td>' + (i + 1) + '</td><td>' + (Number(s.starts) || 0) + '</td><td>' + (Number(s.wins) || 0) + '</td><td>' + (Number(s.outOfMoves) || 0) +
         '</td><td>' + (typeof s.best === 'number' ? s.best + ' / ' + lv.par : '-') + '</td><td>' + (typeof s.secToWin === 'number' ? s.secToWin + 's' : '-') + '</td></tr>';
     }).join('');
-    card.className = 'card stats';
-    card.innerHTML = '<h2>Play-test stats</h2><p>Saved in this browser only.</p><div class="tablewrap"><table><thead><tr><th>Level</th><th>Times started</th><th>Wins</th>' +
+    openUtil('<h2>Play-test stats</h2><p>Saved in this browser only.</p><div class="tablewrap"><table><thead><tr><th>Level</th><th>Times started</th><th>Wins</th>' +
       '<th>Ran out of moves</th><th>Best moves / fewest possible</th><th>Time to first win</th></tr></thead><tbody>' + rows +
-      '</tbody></table></div><div class="row"><button id="oCopy">Copy</button><button id="oReset">Reset stats</button><button id="oWipe">Reset progress</button><button class="primary" id="oClose">Close</button></div>';
-    ov.classList.add('on');
+      '</tbody></table></div><div class="row"><button id="oCopy">Copy</button><button id="oReset">Reset stats</button><button id="oWipe">Reset progress</button><button class="primary" id="oClose">Close</button></div>', 'stats');
     var row = card.querySelector('tr.cur');                      // bring the current level's row into view
     if (row) card.querySelector('.tablewrap').scrollTop = Math.max(0, row.offsetTop - 80);
   }
 
   $('bL').onclick = function () { play(-1); };
   $('bR').onclick = function () { play(1); };
-  $('bRetry').onclick = function () { load(li); };
-  $('bStats').onclick = showStats;
-  $('bHome').onclick = showHome;
+  $('bSet').onclick = showSettings;
+  $('bSetH').onclick = showSettings;
+  $('gCoins').onclick = function () { if (!ov.classList.contains('on')) showShop(); };
   $('hPlay').onclick = enter;
   svg.addEventListener('click', function (e) {
     if (aim) return pick(e);
