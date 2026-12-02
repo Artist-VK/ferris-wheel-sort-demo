@@ -140,16 +140,15 @@
   #moves.glow b { animation: blink .8s ease-in-out infinite; }
   @media (prefers-reduced-motion: reduce) { #ctl button.glow, #boost button.glow, #ctl button.glow::after, #boost button.glow::after,
     #moves.glow b, .stars { animation: none; } #boost button.glow { box-shadow: 0 0 0 3px #fff; } }
-  /* toast: the screen dims and only the message stands out, with a small nudge */
-  #toast { position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; padding: 24px;
-    background: rgba(12, 7, 36, .74); cursor: pointer; }
-  #toast.on { display: flex; animation: dim .16s ease-out; }
-  #toast div { max-width: 360px; padding: 16px 22px; border-radius: 20px; border: 2px solid var(--gold); color: #fff;
-    background: linear-gradient(180deg, #4a3199, #33207a); font-size: 19px; font-weight: 500; line-height: 1.35; text-align: center; text-wrap: balance;
-    box-shadow: 0 0 0 6px rgba(255, 201, 74, .18), 0 0 34px rgba(255, 201, 74, .35), 0 18px 40px rgba(0, 0, 0, .55); animation: nudge .5s ease-out; }
-  @keyframes dim { from { opacity: 0; } }
-  @keyframes nudge { 0% { transform: scale(.86); opacity: 0; } 30% { transform: scale(1.04) translateX(-7px); opacity: 1; }
-    50% { transform: translateX(6px); } 70% { transform: translateX(-3px); } 100% { transform: none; } }
+  /* toast: the screen dims and the message shows on one strip across it, with a small nudge.
+     It never takes taps and always leaves by itself. */
+  #toast { position: fixed; inset: 0; z-index: 20; display: none; align-items: center; background: rgba(12, 7, 36, .74); pointer-events: none; }
+  #toast.on { display: flex; animation: toastLife 1.6s ease-out forwards; }
+  #toast div { width: 100%; box-sizing: border-box; padding: 14px 20px; color: #fff; font-size: 18px; font-weight: 500; line-height: 1.35;
+    text-align: center; text-wrap: balance; background: linear-gradient(90deg, rgba(74, 49, 153, 0), #4a3199 18%, #4a3199 82%, rgba(74, 49, 153, 0));
+    border-top: 2px solid rgba(255, 201, 74, .75); border-bottom: 2px solid rgba(255, 201, 74, .75); animation: nudge .45s ease-out; }
+  @keyframes toastLife { 0% { opacity: 0; } 10%, 82% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes nudge { 0% { transform: translateX(-14px); } 35% { transform: translateX(8px); } 65% { transform: translateX(-4px); } 100% { transform: none; } }
   @media (prefers-reduced-motion: reduce) { #toast.on, #toast div { animation: none; } }
   @media (max-width: 380px) { #hud { font-size: 13px; padding: 8px 10px; gap: 5px; } #hud button { padding: 6px 9px; } #lvl { padding: 6px 9px; }
     #moves { padding: 3px 10px; } #gCoins { padding: 5px 9px 5px 6px; }
@@ -525,7 +524,7 @@
     $(dir > 0 ? 'bR' : 'bL').classList.add('glow');
     for (var k = 1; k <= L.n && !tut; k++) tut = boardsAt(S.off + dir * k);
   }
-  // A toast dims the whole screen and shows one message. It goes away by itself, or on a tap.
+  // A toast dims the whole screen and shows one message on a strip. It goes away by itself and never blocks a tap.
   var toastT = 0;
   function toast(html) {
     var el = $('toast');
@@ -533,7 +532,7 @@
     el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');   // restart the nudge if one is already up
     buzz(40);
     clearTimeout(toastT);
-    toastT = setTimeout(hideToast, 2000);
+    toastT = setTimeout(hideToast, 1600);
   }
   function hideToast() { clearTimeout(toastT); $('toast').classList.remove('on'); }
   function nope() { toast($('hint').innerHTML); }              // a tap the tutorial does not allow: repeat the instruction
@@ -860,7 +859,6 @@
 
   $('bL').onclick = function () { play(-1); };
   $('bR').onclick = function () { play(1); };
-  $('toast').onclick = hideToast;
   $('bSet').onclick = showSettings;
   $('bSetH').onclick = showSettings;
   $('gCoins').onclick = function () { if (!ov.classList.contains('on')) showShop(); };

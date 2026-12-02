@@ -217,8 +217,10 @@ window.runFerrisChecks = async function () {
     var wrong = -best(fw.state.L, fw.state.S);
     await fw.play(wrong); $(wrong > 0 ? 'bR' : 'bL').click(); await settle();
     check('a refused tap dims the screen and repeats the instruction', /glowing button/.test(toastText()), toastText());
-    $('toast').click();
-    check('tapping the dimmed screen closes the message', !toastText());
+    var band = $('toast').firstChild.getBoundingClientRect();
+    check('the message is one strip across the screen and never takes a tap', band.width >= window.innerWidth - 1 && getComputedStyle($('toast')).pointerEvents === 'none');
+    await wait(1750);
+    check('the toast leaves by itself', !toastText());
     check('level 1 is a forced tutorial: the other spin button does nothing', fw.state.S.moves === 0 && $(wrong > 0 ? 'bL' : 'bR').classList.contains('glow'), 'moves=' + fw.state.S.moves);
     $(wrong > 0 ? 'bL' : 'bR').click(); await settle();
     check('...and the glowing button spins', fw.state.S.moves === 1);
@@ -338,7 +340,6 @@ window.runFerrisChecks = async function () {
     fw.load(8);
     bb('ticket').click();
     check('a locked booster says when it unlocks, in a toast', /Ticket unlocks at Level 12/.test(toastText()) && !fw.aim, toastText());
-    $('toast').click();
     $('gCoins').click();
     check('tapping the coins in a level opens the booster shop', cardTitle() === 'Boosters' && document.querySelectorAll('#card [data-buy]').length === 2);
     document.querySelector('#card [data-buy="hint"]').click();
