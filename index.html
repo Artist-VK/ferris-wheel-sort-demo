@@ -119,6 +119,10 @@
 <script>
 (function () {
   var LEVELS = window.FW_LEVELS, FW = window.FW;
+  if (!FW || !LEVELS || !LEVELS.length) {                      // a file failed to load: say so instead of a blank screen
+    document.getElementById('hint').textContent = 'The game could not load. Check your connection and refresh the page.';
+    return;
+  }
   var COLORS = ['#EF5A5F', '#4A90F7', '#F7B02E', '#4DB866', '#9B7BF5'];
   var DARK = ['#A82A30', '#1F5BC4', '#B9720C', '#2C7A3C', '#5F41C2'];     // roof and outline of each cabin
   var LIGHT = ['#ff9da1', '#9cc3ff', '#ffd27a', '#95e3a4', '#c9b5ff'];    // readable on the dark sky, for text
@@ -126,7 +130,8 @@
   var HINTS = {
     2: 'Two platforms now. One good spin can board riders on both.',
     5: 'New: when a cabin fills up, the first NEXT CABINS color flies in and takes its place.',
-    7: 'Bigger wheel, three platforms.',
+    6: 'Three platforms now. Watch all three queues.',
+    7: 'A bigger wheel: 8 cabins.',
     10: 'Four platforms. Look for a spin that boards two at once.',
     15: 'Small cabins: only 2 seats, so they fill and change color fast.',
     20: 'The big wheel: 10 cabins. Plan a few spins ahead.',
@@ -140,13 +145,15 @@
 
   // ---------- play-test stats (kept in this browser only) ----------
   var STORE = 'fw_greybox_stats_v1', stats;
-  try { stats = JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { stats = {}; }
+  try { stats = JSON.parse(localStorage.getItem(STORE)); } catch (e) { stats = null; }
+  if (!stats || typeof stats !== 'object' || Array.isArray(stats)) stats = {};
+  Object.keys(stats).forEach(function (k) { if (!stats[k] || typeof stats[k] !== 'object') delete stats[k]; });
   function rec(kind, extra) {
-    var s = stats[li] || (stats[li] = { starts: 0, wins: 0, outOfMoves: 0, stuck: 0, best: null, secToWin: null });
-    s[kind]++;
+    var s = stats[li] || (stats[li] = { starts: 0, wins: 0, outOfMoves: 0, best: null, secToWin: null });
+    s[kind] = (Number(s[kind]) || 0) + 1;
     if (kind === 'wins') {
-      if (s.best === null || extra.moves < s.best) s.best = extra.moves;
-      if (s.secToWin === null) s.secToWin = extra.sec;
+      if (typeof s.best !== 'number' || extra.moves < s.best) s.best = extra.moves;
+      if (typeof s.secToWin !== 'number') s.secToWin = extra.sec;
     }
     try { localStorage.setItem(STORE, JSON.stringify(stats)); } catch (e) {}
   }
@@ -273,9 +280,13 @@
     svg.innerHTML = h;
     requestAnimationFrame(draw);
   }
-  function tween(d, fn) { return new Promise(function (res) { tweens.push({ t0: performance.now(), d: d, fn: fn, done: res }); }); }
+  var SPEED = 1;
+  function tween(d, fn) {
+    if (!SPEED) { fn(1); return Promise.resolve(); }
+    return new Promise(function (res) { tweens.push({ t0: performance.now(), d: d * SPEED, fn: fn, done: res }); });
+  }
   function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
-  function sleep(ms) { return new Promise(function (res) { setTimeout(res, ms); }); }
+  function sleep(ms) { return SPEED ? new Promise(function (res) { setTimeout(res, ms * SPEED); }) : Promise.resolve(); }
   function ease(t) { return t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
 
   // ---------- HUD ----------
@@ -296,8 +307,26 @@
     var cur = box.querySelector('.cur');                       // keep the current level in view in the strip
     if (cur) box.scrollLeft = cur.offsetLeft - box.offsetLeft - box.clientWidth / 2 + cur.offsetWidth / 2;
   }
-  function show(html, cls) { card.className = 'card' + (cls ? ' ' + cls : ''); card.innerHTML = html; ov.classList.add('on'); }
-  function hide() { ov.classList.remove('on'); }
+  var back = null;                                             // the result card hidden behind the stats, if any
+  function statsOpen() { return ov.classList.contains('on') && card.classList.contains('stats'); }
+  function show(html, cls) {
+    if (statsOpen() && cls !== 'stats') { back = { html: html, cls: 'card' }; return; }   // a result arrived while stats are open: show it on Close
+    card.className = 'card' + (cls ? ' ' + cls : ''); card.innerHTML = html; ov.classList.add('on');
+  }
+  function hide() { ov.classList.remove('on'); back = null; }
+  card.addEventListener('click', function (e) {
+    var id = e.target.id;
+    if (id === 'oRetry') load(li);
+    else if (id === 'oNext') load(Math.min(li + 1, LEVELS.length - 1));
+    else if (id === 'oStats') showStats();
+    else if (id === 'oClose') { if (back) { card.className = back.cls; card.innerHTML = back.html; back = null; } else hide(); }
+    else if (id === 'oReset') { stats = {}; try { localStorage.removeItem(STORE); } catch (err) {} var keep = back; showStats(); back = keep; hud(); }
+    else if (id === 'oCopy') {
+      var btn = e.target, text = JSON.stringify(stats);
+      try { navigator.clipboard.writeText(text).then(function () { btn.textContent = 'Copied'; }, function () { btn.textContent = 'Copy failed'; }); }
+      catch (err) { btn.textContent = 'Copy failed'; }
+    }
+  });
 
   // ---------- tutorial (levels 1-2) ----------
   // Soft guidance: the solver's best spin glows and the matching cabin is ringed, but both buttons still work.
@@ -347,33 +376,40 @@
   }
 
   // ---------- game flow ----------
+  var run = 0;                                                 // goes up on every (re)start; old animations see it and stop
+  var LEVEL_KEY = 'fw_greybox_level_v1';
   function load(i) {
-    li = i; L = LEVELS[li]; S = FW.init(L);
+    run++;
+    li = Math.max(0, Math.min(LEVELS.length - 1, i | 0)); L = LEVELS[li]; S = FW.init(L);
     D = { rot: 0, cab: S.cab.slice(), cnt: S.cnt.slice(), q: S.q.slice(), nx: 0 };
     busy = false; over = false; fx = []; fliers = []; tweens = []; t0 = performance.now();
+    try { localStorage.setItem(LEVEL_KEY, String(li)); } catch (e) {}
     fit(); rec('starts'); hide(); hud(); tutNote = ''; guide();
   }
   async function play(dir) {
-    if (busy || over) return;
+    if (busy || over || ov.classList.contains('on')) return;   // one spin at a time, and never behind an open card
+    var my = run;
     busy = true; clearGuide();
-    var ev = FW.move(L, S, dir), from = D.rot, me = L;
+    var ev = FW.move(L, S, dir), from = D.rot;
     tutNote = ev.some(function (e) { return e.t === 'full'; }) ? 'Full! ' + L.cap + ' riders fill a cabin and it lifts off.'
             : ev.length ? 'Same color, so the rider hops on.' : 'No match there, keep going.';
     hud();
     await tween(190, function (t) { D.rot = from + dir * ease(t); });
+    if (my !== run) return;
     D.rot = from + dir;
     for (var i = 0; i < ev.length; i++) {
-      if (L !== me) return;                               // level was changed mid-animation
       var e = ev[i];
       if (e.t === 'board') {
         var a = pos(L.platforms[e.p].slot, R + Q0), fl = { color: e.color, x: a.x, y: a.y };
         D.q[e.p]++; fliers.push(fl);
         await tween(130, function (t) { var b = cab(e.c); fl.x = a.x + (b.x - a.x) * t; fl.y = a.y + (b.y - a.y) * t; });
+        if (my !== run) return;
         fliers.splice(fliers.indexOf(fl), 1);
         D.cnt[e.c]++;
         buzz(8);
       } else {
         await sleep(110);
+        if (my !== run) return;
         var c = cab(e.c);
         fx.push({ x: c.x, y: c.y, color: COLORS[e.from], t0: performance.now() });
         D.cnt[e.c] = 0;
@@ -381,65 +417,64 @@
         if (e.nx > D.nx) {                                  // a NEXT CABINS color was used: fly it from the strip to this cabin
           var from0 = { x: VB.x + 10 + 98 + 12, y: VB.y + 8 + 11 }, chip = { chip: true, color: e.to, x: from0.x, y: from0.y };
           await sleep(160);
+          if (my !== run) return;
           D.nx = e.nx; fliers.push(chip);
           await tween(380, function (t) { var b = cab(e.c), k = ease(t); chip.x = from0.x + (b.x - from0.x) * k; chip.y = from0.y + (b.y - from0.y) * k; });
+          if (my !== run) return;
           fliers.splice(fliers.indexOf(chip), 1);
           fx.push({ x: cab(e.c).x, y: cab(e.c).y, color: COLORS[e.to], t0: performance.now() });
         }
         D.cab[e.c] = e.to;
         await sleep(170);
+        if (my !== run) return;
       }
     }
-    if (L !== me) return;
-    if (FW.won(L, S)) return win();
+    // the picture now matches the rules exactly; if it ever does not, redraw from the truth instead of going on wrong
+    D.cab = S.cab.slice(); D.cnt = S.cnt.slice(); D.q = S.q.slice(); D.nx = S.nx;
+    if (FW.won(L, S)) return win();                         // winning on the very last move still counts
     if (S.moves >= L.limit) return fail('Out of moves', 'outOfMoves');
     busy = false; guide();
   }
   function win() {
     over = true;
-    var sec = Math.round((performance.now() - t0) / 1000);
+    var sec = Math.round((performance.now() - t0) / 1000), my = run;
     rec('wins', { moves: S.moves, sec: sec });
-    var last = li === LEVELS.length - 1, mine = S;
     hud();
     for (var k = 0; k < 6; k++) setTimeout(function (k) {
-      if (S === mine) fx.push({ x: VB.x + VB.w * (.15 + .7 * Math.random()), y: VB.y + VB.h * (.12 + .5 * Math.random()), color: COLORS[k % 5], t0: performance.now() });
-    }, k * 110, k);
-    setTimeout(function () { if (S === mine) winCard(last); }, 700);
+      if (my === run) fx.push({ x: VB.x + VB.w * (.15 + .7 * Math.random()), y: VB.y + VB.h * (.12 + .5 * Math.random()), color: COLORS[k % 5], t0: performance.now() });
+    }, k * 110 * SPEED, k);
+    setTimeout(function () { if (my === run) winCard(); }, 700 * SPEED);
   }
-  function winCard(last) {
+  function winCard() {
+    var last = li === LEVELS.length - 1;
     var stars = S.moves <= L.par ? 3 : S.moves <= L.par + Math.ceil((L.limit - L.par) / 2) ? 2 : 1;
     show('<div class="stars">' + '★'.repeat(stars) + '<span style="opacity:.25">' + '★'.repeat(3 - stars) + '</span></div>' +
       '<h2>' + (last ? 'All ' + LEVELS.length + ' levels done!' : li === 1 ? 'Tutorial done!' : 'Level clear!') + '</h2>' +
       '<p>Every rider is on board. You used ' + S.moves + ' of ' + L.limit + ' moves (fewest possible: ' + L.par + ').</p><div class="row">' +
       '<button id="oRetry">Replay</button>' +
       (last ? '<button class="primary" id="oStats">See stats</button>' : '<button class="primary" id="oNext">Next level</button>') + '</div>');
-    document.getElementById('oRetry').onclick = function () { load(li); };
-    if (last) document.getElementById('oStats').onclick = showStats;
-    else document.getElementById('oNext').onclick = function () { load(li + 1); };
   }
   function fail(msg, kind) {
     over = true; rec(kind);
-    show('<h2>' + msg + '</h2><p>Fewest moves possible on this level: ' + L.par + ' (you get ' + L.limit + ').</p>' +
-      '<div class="row"><button class="primary" id="oRetry">Try again</button></div>');
-    document.getElementById('oRetry').onclick = function () { load(li); };
+    var waiting = 0;
+    for (var p = 0; p < L.platforms.length; p++) waiting += L.platforms[p].queue.length - S.q[p];
+    show('<h2>' + msg + '</h2><p>' + waiting + (waiting === 1 ? ' rider was' : ' riders were') + ' still waiting. This level can be done in ' + L.par +
+      ' moves, and you get ' + L.limit + '.</p><div class="row"><button class="primary" id="oRetry">Try again</button></div>');
   }
   function showStats() {
+    if (!statsOpen()) back = ov.classList.contains('on') ? { html: card.innerHTML, cls: card.className } : null;
     var rows = LEVELS.map(function (lv, i) {
       var s = stats[i] || {};
-      return '<tr' + (i === li ? ' class="cur"' : '') + '><td>' + (i + 1) + '</td><td>' + (s.starts || 0) + '</td><td>' + (s.wins || 0) + '</td><td>' + (s.outOfMoves || 0) +
-        '</td><td>' + (s.best == null ? '-' : s.best + ' / ' + lv.par) + '</td><td>' + (s.secToWin == null ? '-' : s.secToWin + 's') + '</td></tr>';
+      return '<tr' + (i === li ? ' class="cur"' : '') + '><td>' + (i + 1) + '</td><td>' + (Number(s.starts) || 0) + '</td><td>' + (Number(s.wins) || 0) + '</td><td>' + (Number(s.outOfMoves) || 0) +
+        '</td><td>' + (typeof s.best === 'number' ? s.best + ' / ' + lv.par : '-') + '</td><td>' + (typeof s.secToWin === 'number' ? s.secToWin + 's' : '-') + '</td></tr>';
     }).join('');
-    show('<h2>Play-test stats</h2><p>Saved in this browser only.</p><div class="tablewrap"><table><thead><tr><th>Level</th><th>Times started</th><th>Wins</th>' +
+    card.className = 'card stats';
+    card.innerHTML = '<h2>Play-test stats</h2><p>Saved in this browser only.</p><div class="tablewrap"><table><thead><tr><th>Level</th><th>Times started</th><th>Wins</th>' +
       '<th>Ran out of moves</th><th>Best moves / fewest possible</th><th>Time to first win</th></tr></thead><tbody>' + rows +
-      '</tbody></table></div><div class="row"><button id="oCopy">Copy</button><button id="oReset">Reset stats</button><button class="primary" id="oClose">Close</button></div>', 'stats');
+      '</tbody></table></div><div class="row"><button id="oCopy">Copy</button><button id="oReset">Reset stats</button><button class="primary" id="oClose">Close</button></div>';
+    ov.classList.add('on');
     var row = card.querySelector('tr.cur');                      // bring the current level's row into view
     if (row) card.querySelector('.tablewrap').scrollTop = Math.max(0, row.offsetTop - 80);
-    document.getElementById('oClose').onclick = function () { if (over) load(li); else hide(); };
-    document.getElementById('oReset').onclick = function () { stats = {}; try { localStorage.removeItem(STORE); } catch (e) {} showStats(); hud(); };
-    document.getElementById('oCopy').onclick = function () {
-      if (navigator.clipboard) navigator.clipboard.writeText(JSON.stringify(stats));
-      this.textContent = 'Copied';
-    };
   }
 
   document.getElementById('bL').onclick = function () { play(-1); };
@@ -453,11 +488,14 @@
   window.addEventListener('keydown', function (e) {
     if (e.key === 'ArrowRight') play(1);
     else if (e.key === 'ArrowLeft') play(-1);
-    else if (e.key === 'r' || e.key === 'R') load(li);
+    else if ((e.key === 'r' || e.key === 'R') && !e.ctrlKey && !e.metaKey && !e.altKey) load(li);
   });
 
-  window.__fw = { get state() { return { li: li, S: S, D: D, L: L, busy: busy, over: over }; }, play: play, load: load };
-  load(0);
+  window.__fw = { get state() { return { li: li, S: S, D: D, L: L, busy: busy, over: over, run: run }; }, play: play, load: load,
+                  set speed(v) { SPEED = v; }, get speed() { return SPEED; } };
+  var saved = 0;
+  try { saved = parseInt(localStorage.getItem(LEVEL_KEY), 10); } catch (e) {}
+  load(saved >= 0 && saved < LEVELS.length ? saved : 0);
   requestAnimationFrame(draw);
 })();
 </script>

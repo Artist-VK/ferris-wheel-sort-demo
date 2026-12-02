@@ -81,6 +81,6 @@
     return -1;
   }
 
-  var api = { init: init, clone: clone, cabAt: cabAt, resolve: resolve, move: move, won: won, solve: solve };
+  var api = { init: init, clone: clone, cabAt: cabAt, resolve: resolve, move: move, won: won, solve: solve, key: key, lastNeeded: lastNeeded };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FW = api;
 })(this);
