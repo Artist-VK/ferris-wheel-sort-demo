@@ -22,16 +22,16 @@ const SPECS = [
   { fixed: { n: 6, cap: 3, cabins: [0, 1, 0, 2, 0, 2], platforms: [{ slot: 0, queue: [2, 2, 0, 1, 2, 0] }], next: [] }, slack: 3 },
   // 3-5  Two platforms
   { n: 6, k: 3, plats: [[0, 4], [2, 3]], next: 0, slack: 3, opt: [5, 8],   gap: 1 },
-  { n: 6, k: 4, plats: [[0, 5], [4, 4]], next: 0, slack: 3, opt: [8, 10],  gap: 3 },
-  { n: 6, k: 4, plats: [[0, 6], [3, 5]], next: 0, slack: 2, opt: [10, 12], gap: 4 },
+  { n: 6, k: 4, plats: [[0, 5], [4, 4]], next: 0, slack: 4, opt: [8, 10],  gap: 3 },
+  { n: 6, k: 4, plats: [[0, 6], [3, 5]], next: 0, slack: 4, opt: [10, 12], gap: 4 },
   // 6    Next cabins
   { n: 6, k: 4, plats: [[0, 6], [2, 4]], next: 3, slack: 4, opt: [7, 11],  gap: 1 },
   // 7    Three platforms
   { n: 6, k: 4, plats: [[0, 5], [2, 4], [4, 4]], next: 0, slack: 3, opt: [7, 10], gap: 2 },
   // 8-10 Eight cabins
-  { n: 8, k: 5, plats: [[0, 6], [2, 4], [6, 4]], next: 3, slack: 3, opt: [9, 12],  gap: 2 },
-  { n: 8, k: 5, plats: [[0, 7], [3, 5], [5, 5]], next: 4, slack: 3, opt: [12, 15], gap: 4 },
-  { n: 8, k: 5, plats: [[0, 8], [2, 5], [6, 5]], next: 5, slack: 2, opt: [15, 19], gap: 6 },
+  { n: 8, k: 5, plats: [[0, 6], [2, 4], [6, 4]], next: 3, slack: 4, opt: [9, 12],  gap: 2 },
+  { n: 8, k: 5, plats: [[0, 7], [3, 5], [5, 5]], next: 4, slack: 4, opt: [12, 15], gap: 4 },
+  { n: 8, k: 5, plats: [[0, 8], [2, 5], [6, 5]], next: 5, slack: 4, opt: [15, 19], gap: 6 },
   // 11-15 Four platforms
   { n: 8, k: 4, plats: [[0, 5], [2, 3], [4, 3], [6, 3]], next: 0, slack: 4, opt: [10, 12], gap: 2 },
   { n: 8, k: 5, plats: [[0, 5], [2, 4], [4, 3], [6, 4]], next: 0, slack: 3, opt: [11, 13], gap: 3 },
@@ -71,7 +71,8 @@ function candidate(spec, r) {
     next: Array.from({ length: spec.next }, pick),
   };
 }
-function finish(L, par, slack) {
+function finish(L, par, slack, no) {
+  if (R.hardOf(no)) L.hard = R.hardOf(no);                     // Hard / Super Hard tag (level-rules.js HARD)
   L.par = par;
   L.limit = par + Math.min(R.LIMITS.maxSpare, Math.max(slack, R.minSpare(par)));
   return L;
@@ -125,10 +126,10 @@ SPECS.forEach((spec, idx) => {
     }
     if (!best) throw new Error('no level found for level ' + no + ' - widen its range');
   }
-  levels.push(finish(best.L, best.info.par, spec.slack));
+  levels.push(finish(best.L, best.info.par, spec.slack, no));
   const L = best.L;
   console.log(`L${no} [${R.PACKS[pack].name}] cabins=${L.n} seats=${L.cap} platforms=${L.platforms.length} next=${L.next.length}` +
-              ` | par=${L.par} limit=${L.limit} careless=+${best.info.gapMin}..+${best.info.gapMax} nextUsed=${best.info.nextUsed} positions=${best.info.states}${best.info.walked ? '' : '+'}` +
+              ` | par=${L.par} limit=${L.limit}${L.hard ? (L.hard === 2 ? ' SUPER HARD' : ' HARD') : ''} careless=+${best.info.gapMin}..+${best.info.gapMax} nextUsed=${best.info.nextUsed} positions=${best.info.states}${best.info.walked ? '' : '+'}` +
               (spec.fixed ? ' (hand-made)' : best.kept ? ' (kept)' : ' (NEW)'));
 });
 

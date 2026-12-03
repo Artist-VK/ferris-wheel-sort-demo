@@ -3,19 +3,22 @@
 // The same rules are written out for people in BOOSTER_RULES.md - keep the two in step.
 const R = require('./level-rules.js');
 
-const KNOWN = ['undo', 'hint', 'ticket'];        // the boosters the page knows how to play
+const KNOWN = ['undo', 'hint', 'ticket', 'rainbow'];        // the boosters the page knows how to play
 const LIMITS = {
-  count: 3,
+  count: 4,
   firstUnlock: 3,            // earliest level (1-based) a booster may unlock: after the two tutorial levels
   minApart: 3,               // unlock levels are at least this far apart: one new thing at a time
   minLevelsLeft: 10,         // levels still to play after the last unlock, so the booster gets used
   freeMin: 2, freeMax: 3,    // tutorial samples: one is used by the tutorial, at least one is kept
   priceStep: 5,              // prices are round numbers
-  dearestInWins: 2,          // the dearest booster costs at most this many best wins
-  ticketSkipWins: 5,         // clearing a level with Tickets alone costs at least this many best wins
+  dearestInWins: 3,          // the dearest booster costs at most this many best wins
+  ticketSkipWins: 5,         // clearing a level with Tickets (or Rainbows) alone costs at least this many best wins
+  contMinMoves: 3, contMaxMoves: 10,   // moves one continue adds
+  contMinWins: 2,            // the first continue costs at least this many best wins: failing is not cheap to buy off
 };
 
-function reward(cfg, stars) { return cfg.coins.clear + stars * cfg.coins.star; }   // coins for a first win with that many stars
+// coins for a first win with that many stars; hard = 1 (Hard) or 2 (Super Hard) adds that level's bonus
+function reward(cfg, stars, hard) { return cfg.coins.clear + stars * cfg.coins.star + (hard === 2 ? cfg.coins.superHard : hard === 1 ? cfg.coins.hard : 0); }
 function riders(L) { return L.platforms.reduce((a, p) => a + p.queue.length, 0); }
 function isCount(v) { return Number.isInteger(v) && v > 0; }
 
@@ -24,6 +27,10 @@ function checkBoosters(cfg, levels) {
   const e = [], w = [];
   const list = (cfg && cfg.boosters) || [];
   if (!cfg || !cfg.coins || !isCount(cfg.coins.clear) || !isCount(cfg.coins.star)) e.push('coin rewards must be whole numbers above 0');
+  if (cfg && cfg.coins && !(isCount(cfg.coins.hard) && isCount(cfg.coins.superHard) && cfg.coins.superHard > cfg.coins.hard)) e.push('hard-level bonuses must be whole numbers above 0, and Super Hard must pay more than Hard');
+  const ct = cfg && cfg.cont;
+  if (!ct || !Number.isInteger(ct.moves) || ct.moves < LIMITS.contMinMoves || ct.moves > LIMITS.contMaxMoves) e.push('a continue adds ' + LIMITS.contMinMoves + '-' + LIMITS.contMaxMoves + ' moves');
+  if (!ct || !isCount(ct.price) || !isCount(ct.step) || ct.price % LIMITS.priceStep || ct.step % LIMITS.priceStep) e.push('the continue price and its step must be whole numbers above 0, in steps of ' + LIMITS.priceStep);
   if (list.length !== LIMITS.count) e.push('expected ' + LIMITS.count + ' boosters, found ' + list.length);
   const ids = list.map(b => b.id);
   if (!ids.every(id => KNOWN.indexOf(id) !== -1) || new Set(ids).size !== ids.length) e.push('booster ids must be distinct and one of: ' + KNOWN.join(', '));
@@ -62,7 +69,13 @@ function checkBoosters(cfg, levels) {
     const skip = Math.ceil(riders(levels[i]) / 2) * ticket.price;          // at least half the riders need their own Ticket
     if (skip < LIMITS.ticketSkipWins * best) { e.push('level ' + (i + 1) + ' can be cleared with Tickets for about ' + skip + ' coins: too cheap'); break; }
   }
-  const lifeBest = levels.length * best, lifeWorst = levels.length * worst;
+  const rb = list.find(b => b.id === 'rainbow');
+  for (let i = rb.at; i < levels.length; i++) {
+    const skip = Math.ceil(riders(levels[i]) / levels[i].cap) * rb.price;   // one Rainbow boards a cabin-full at most
+    if (skip < LIMITS.ticketSkipWins * best) { e.push('level ' + (i + 1) + ' can be cleared with Rainbows for about ' + skip + ' coins: too cheap'); break; }
+  }
+  if (cfg.cont.price < LIMITS.contMinWins * best) e.push('the first continue (' + cfg.cont.price + ') costs less than ' + LIMITS.contMinWins + ' best wins (' + LIMITS.contMinWins * best + ')');
+  const lifeBest = levels.reduce((a, L) => a + reward(cfg, 3, L.hard), 0), lifeWorst = levels.length * worst;
   if (Math.floor(lifeBest / ticket.price) > levels.length - ticket.at) e.push('all the coins in the game buy more than one Ticket per level after it unlocks');
   const first = list[0];
   if (Math.floor(lifeWorst / first.price) < levels.length - first.at) e.push('a 1-star player cannot afford one ' + first.name + ' per level after it unlocks');

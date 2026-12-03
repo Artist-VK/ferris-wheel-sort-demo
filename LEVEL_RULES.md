@@ -38,6 +38,9 @@ game and run `tools/browser-checks.js` from the browser console; the file's firs
 | B3 | Par is at most 26. | About a minute per level. |
 | B4 | Running out of moves is the only way to lose. | One clear fail state. |
 
+Levels 4, 5 and 8 to 10 are given 4 spare moves (set per level in `tools/gen-levels.js`), so the first 12 levels stay gentle: in simulation an
+average player wins each of them on the first try at least 7 times in 10. The first real wall is level 15, the first Hard level.
+
 ## C. Fits a phone
 
 | # | Rule |
@@ -85,6 +88,18 @@ Levels are grouped into packs, one idea each:
 | E3 | The last level of a pack has the highest par in that pack. |
 | E4 | The first level of a pack has par 12 or less, unless the level before it was longer anyway. |
 | E5 | Every pack after the tutorial opens with a one-line hint on screen. |
+
+## G. Hard and Super Hard levels
+
+The tags live in `HARD` in `tools/level-rules.js`; the generator writes them into each level (`hard: 1` or `hard: 2`).
+
+| # | Rule | Why |
+|---|------|-----|
+| G1 | Levels 15, 20 and 25 are Hard and level 30 is Super Hard. Each stores its tag; no other level has one. | The page shows the tag and pays the bonus from it. |
+| G2 | A tagged level is the last level of its pack, and none comes before level 13. | It is the longest of its pack (E3), and the early game stays gentle. |
+| G3 | A tagged level has at most 3 spare moves. | Hard means little room for mistakes. |
+| G4 | Only the last level is Super Hard, and at most a quarter of all levels are tagged. | A tag must stay special. |
+| G5 | The first win of a tagged level pays bonus coins (see `BOOSTER_RULES.md`, D10). | |
 
 ## F. The checker itself
 

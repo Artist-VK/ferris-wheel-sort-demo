@@ -37,9 +37,10 @@ const unlock = {};
 CFG.boosters.forEach(b => { unlock[b.id] = b.at; });
 const pad = (v, n) => String(v).padStart(n);
 console.log('Rewards: ' + CFG.coins.clear + ' coins for a first win + ' + CFG.coins.star + ' per star.  Prices: ' +
-  CFG.boosters.map(b => b.name + ' ' + b.price + ' (level ' + (b.at + 1) + ')').join(', ') + '.  Free per tutorial: ' + CFG.free + '\n');
+  CFG.boosters.map(b => b.name + ' ' + b.price + ' (level ' + (b.at + 1) + ')').join(', ') + '.  Free per tutorial: ' + CFG.free +
+  '\nHard bonus: +' + CFG.coins.hard + ', Super Hard: +' + CFG.coins.superHard + '.  Continue: +' + CFG.cont.moves + ' moves for ' + CFG.cont.price + ', then +' + CFG.cont.step + ' more each time.\n');
 console.log('player       wrong-spin  failed tries  failed tries   stars   coins    coins per     boosters the coins buy');
-console.log('             rate        (all levels)  (worst level)  (of 90) earned   failed try    (all Undo / all Hint / all Ticket)');
+console.log('             rate        (all levels)  (worst level)  (of 90) earned   failed try    (all ' + CFG.boosters.map(b => b.name).join(' / all ') + ')');
 PLAYERS.forEach(([name, err]) => {
   let fails = 0, starSum = 0, coins = 0, failsAfterUndo = 0;
   const perLevel = LEVELS.map(() => 0);
@@ -48,8 +49,8 @@ PLAYERS.forEach(([name, err]) => {
       let a, f = 0;
       do { a = attempt(i, err); if (!a.won) f++; } while (!a.won && f < 200);
       const st = stars(L, a.moves);
-      fails += f; perLevel[i] += f; starSum += st; coins += B.reward(CFG, st);
-      if (i >= unlock.undo) failsAfterUndo += f;
+      fails += f; perLevel[i] += f; starSum += st; coins += B.reward(CFG, st, L.hard);
+      if (i >= CFG.boosters[0].at) failsAfterUndo += f;
     });
   }
   const worst = perLevel.indexOf(Math.max(...perLevel));

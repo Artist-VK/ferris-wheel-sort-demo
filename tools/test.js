@@ -139,6 +139,25 @@ section = 'rules';
   FW.ticket(L, s, 0);
   check('a Ticket on the last rider wins the level', FW.won(L, s));
 }
+{
+  const L = lvl({ cabins: [1, 2, 2, 2], platforms: [{ slot: 0, queue: [0, 2, 0, 1, 1] }, { slot: 2, queue: [1] }] });
+  const s = FW.init(L);
+  eq('Rainbow booster: the bottom cabin takes riders of any color until it is full, then gets its own color back', kinds(FW.rainbow(L, s)), ['rainbow', 'board', 'board', 'board', 'full', 'board', 'board']);
+  eq('a Rainbow costs no move and leaves the wheel where it was', [s.moves, s.off, s.q[0], s.cab[0], s.cnt[0]], [0, 0, 5, 1, 2]);
+  eq('riders board in their own colors', FW.rainbow(lvl({ cabins: [1, 1, 1, 1], platforms: [{ slot: 0, queue: [0, 2] }] }), FW.init(L)).filter(e => e.t === 'board').map(e => e.color), [0, 2]);
+  const few = lvl({ cabins: [1, 2, 2, 0], next: [2], platforms: [{ slot: 0, queue: [0] }, { slot: 2, queue: [0, 0] }] });
+  const t = FW.init(few);
+  FW.rainbow(few, t);
+  eq('a Rainbow cabin that is not full yet stays a Rainbow cabin', [t.cab[0], t.cnt[0]], [1 + FW.WILD, 1]);
+  eq('a second Rainbow on the same cabin does nothing', [FW.rainbow(few, t), t.cab[0]], [[], 1 + FW.WILD]);
+  check('while it waits, every color still counts as covered', R.colorsCovered(lvl({ cabins: [1, 2], platforms: [{ slot: 0, queue: [1] }] }), { q: [0], cab: [1 + FW.WILD, 2] }));
+  FW.move(few, t, 1); FW.move(few, t, 1);
+  eq('it also takes riders at another platform, fills there, and returns to its color without using NEXT', [t.cab[0], t.cnt[0], t.nx, FW.won(few, t)], [1, 0, 0, true]);
+  const k = lvl({ cabins: [1, 2, 2, 2], platforms: [{ slot: 0, queue: [0, 2] }] }), a = FW.init(k), b = FW.init(k);
+  FW.rainbow(k, a);
+  check('a Rainbow cabin is a different position from a plain one', FW.key(a) !== FW.key(b));
+  check('the solver plays on from a Rainbow position', FW.solve(few, (function () { const u = FW.init(few); FW.rainbow(few, u); return u; })()) === 1);
+}
 
 // =====================================================================================
 section = 'solver';
@@ -244,6 +263,21 @@ rejects('a stored par of the wrong type', L => { L.par = '5'; L.limit = 8; }, 'n
   check('set check rejects a long pack opener', has(R.checkSet(set), 'opens a pack but is longer'));
   set = copy(); set[14].par = set[13].par - 1;
   check('set check rejects a pack whose last level is not its longest', has(R.checkSet(set), 'ends its pack'));
+  // difficulty tags
+  eq('difficulty tags: Hard on 15, 20, 25 and Super Hard on 30', [R.hardOf(14), R.hardOf(15), R.hardOf(20), R.hardOf(25), R.hardOf(30)], [0, 1, 1, 1, 2]);
+  set = copy(); delete set[14].hard;
+  check('set check rejects a Hard level that does not store its tag', has(R.checkSet(set), 'level 15 stores the wrong difficulty tag'));
+  set = copy(); set[3].hard = 1;
+  check('set check rejects a tag on a level that should not have one', has(R.checkSet(set), 'level 4 stores the wrong difficulty tag'));
+  set = copy(); set[14].limit = set[14].par + 4;
+  check('set check rejects a Hard level with many spare moves', has(R.checkSet(set), 'tagged hard but has 4 spare'));
+  const tags = m => R.checkSet(copy(), m);
+  check('tag rules reject a Hard level in the early game', has(tags({ 10: 1, 30: 2 }), 'before level'));
+  check('tag rules reject a Hard level in the middle of a pack', has(tags({ 14: 1, 30: 2 }), 'does not end its pack'));
+  check('tag rules reject a Super Hard level that is not the last', has(tags({ 25: 2, 30: 2 }), 'not the last level'));
+  check('tag rules need the last level to be Super Hard', has(tags({ 15: 1, 30: 1 }), 'last level must be Super Hard'));
+  check('tag rules reject an unknown tag', has(tags({ 15: 3, 30: 2 }), 'unknown difficulty tag'));
+  check('tag rules reject tagging too many levels', has(tags({ 15: 1, 20: 1, 25: 1, 30: 2, 5: 1, 7: 1, 10: 1, 2: 1 }), 'too many tagged'));
 }
 
 // =====================================================================================
@@ -283,12 +317,14 @@ LEVELS.forEach((L, i) => {
     for (let m = 0; m < 120 && !FW.won(L, t); m++) { FW.move(L, t, rnd() < .5 ? 1 : -1); if (!R.colorsCovered(L, t)) { broke++; break; } }
   }
   check(id + 'no waiting rider ever loses their last cabin in 60 long random games', broke === 0, broke + ' games');
-  // the same guarantee must hold when Tickets are mixed in, and the level must still be finishable afterwards
+  // the same guarantee must hold when Tickets and Rainbows are mixed in, and the level must still be finishable afterwards
   let brokeT = 0;
   for (let g = 0; g < 20; g++) {
     const t = FW.init(L);
     for (let m = 0; m < 80 && !FW.won(L, t); m++) {
-      if (rnd() < .25) {
+      const x = rnd();
+      if (x < .1) FW.rainbow(L, t);
+      else if (x < .3) {
         const open = L.platforms.map((_, p) => p).filter(p => t.q[p] < L.platforms[p].queue.length);
         FW.ticket(L, t, open[Math.floor(rnd() * open.length)]);
       } else FW.move(L, t, rnd() < .5 ? 1 : -1);
@@ -296,7 +332,7 @@ LEVELS.forEach((L, i) => {
     }
     if (!FW.won(L, t) && FW.solve(L, t, 2000000) === -1) brokeT++;
   }
-  check(id + 'random play with Ticket boosters never reaches a dead end (20 games)', brokeT === 0, brokeT + ' games');
+  check(id + 'random play with Ticket and Rainbow boosters never reaches a dead end (20 games)', brokeT === 0, brokeT + ' games');
 });
 
 // =====================================================================================
@@ -326,6 +362,12 @@ section = 'page';
   check('tutorial steps are forced in the spin handler and in the booster handler', (js.match(/if \(lock && [^\n]*return nope\(\);/g) || []).length === 2);
   const hints = (js.match(/var HINTS = \{([\s\S]*?)\};/) || [, ''])[1];
   const keys = (hints.match(/^\s*(\d+):/gm) || []).map(k => parseInt(k, 10) + 1);
+  check('the move counter, the fail check and the win card all count moves bought with Continue', (js.match(/L\.limit \+ bonusMoves/g) || []).length === 3);
+  check('Continue is offered on "Out of moves" and its price comes from boosters.js', /id="oCont"/.test(js) && /CONT\.price \+ conts \* CONT\.step/.test(js) && !/moves for 100/.test(js));
+  check('a restart resets bought moves and the Continue price', /bonusMoves = 0; conts = 0;/.test(js));
+  check('Hard and Super Hard levels are marked on the HUD and on the road map', /lv\.className = L\.hard === 2 \? 'super'/.test(js) && /LEVELS\[i\]\.hard === 2 \? ' super'/.test(js));
+  check('the hard bonus is paid on the first win only', /first && L\.hard \?/.test(js));
+  check('stats record fails before the first win, continues and win time', /failsToWin/.test(js) && /rec\('continues'\)/.test(js) && /winSec/.test(js));
   check('every pack after the tutorial opens with a hint', R.PACKS.slice(1).every(p => keys.indexOf(p.from) !== -1), 'hints at levels ' + keys.join(', '));
 }
 
@@ -340,9 +382,9 @@ eq('the shipped boosters and economy pass every booster rule', shipped.errors, [
   const badB = change => { const c = JSON.parse(JSON.stringify(CFG)); change(c); return B.checkBoosters(c, LEVELS).errors.join(' | '); };
   const rejectsB = (name, change, phrase) => { const msg = badB(change); check('rejects: ' + name, msg.indexOf(phrase) !== -1, 'errors were: ' + (msg || 'none')); };
   const by = (c, id) => c.boosters.find(b => b.id === id);
-  rejectsB('only two boosters', c => { c.boosters.pop(); }, 'expected 3 boosters');
+  rejectsB('only three boosters', c => { c.boosters.pop(); }, 'expected 4 boosters');
   rejectsB('a booster the game cannot play', c => { c.boosters[0].id = 'bomb'; }, 'distinct and one of');
-  rejectsB('the same booster twice', c => { c.boosters[1].id = 'undo'; }, 'distinct and one of');
+  rejectsB('the same booster twice', c => { c.boosters[1].id = 'hint'; }, 'distinct and one of');
   rejectsB('a booster without tutorial text', c => { c.boosters[2].intro = ''; }, 'tutorial text');
   rejectsB('a price that is not a round number', c => { by(c, 'hint').price = 33; }, 'steps of 5');
   rejectsB('a free booster in the shop', c => { by(c, 'undo').price = 0; }, 'above 0');
@@ -350,17 +392,26 @@ eq('the shipped boosters and economy pass every booster rule', shipped.errors, [
   rejectsB('an unlock level that does not exist', c => { by(c, 'ticket').at = 30; }, 'a level that exists');
   rejectsB('one free sample (the tutorial would use it up)', c => { c.free = 1; }, 'free boosters');
   rejectsB('an unlock inside the tutorial', c => { by(c, 'undo').at = 1; }, 'inside the tutorial');
-  rejectsB('Hint unlocking before Undo', c => { by(c, 'hint').at = 3; }, 'must unlock later');
-  rejectsB('two unlocks on neighbouring levels', c => { by(c, 'hint').at = 5; }, 'too soon after');
-  rejectsB('a later booster that costs less', c => { by(c, 'ticket').price = 35; }, 'must cost more');
-  rejectsB('the last unlock too close to the end', c => { by(c, 'ticket').at = 25; }, 'levels are left');
+  rejectsB('Undo unlocking before Hint', c => { by(c, 'undo').at = 3; }, 'must unlock later');
+  rejectsB('two unlocks on neighbouring levels', c => { by(c, 'undo').at = 5; }, 'too soon after');
+  rejectsB('a later booster that costs less', c => { by(c, 'ticket').price = 25; }, 'must cost more');
+  rejectsB('the last unlock too close to the end', c => { by(c, 'rainbow').at = 25; }, 'levels are left');
   rejectsB('a Ticket tutorial on a one-queue level', c => { by(c, 'ticket').at = 1; }, 'at least 2 queues');
-  rejectsB('a cheapest booster a 1-star win cannot buy', c => { by(c, 'undo').price = 35; }, 'cheapest booster');
-  rejectsB('a booster dearer than two best wins', c => { by(c, 'ticket').price = 105; }, 'dearest booster');
+  rejectsB('a cheapest booster a 1-star win cannot buy', c => { by(c, 'hint').price = 35; by(c, 'undo').price = 40; }, 'cheapest booster');
+  rejectsB('a booster dearer than three best wins', c => { by(c, 'rainbow').price = 155; }, 'dearest booster');
   rejectsB('a booster nobody can afford when it unlocks', c => { c.coins.clear = 1; c.coins.star = 1; }, 'cannot afford one Ticket when it unlocks');
-  rejectsB('rewards so big that Tickets can skip levels', c => { c.coins.clear = 100; }, 'too cheap');
+  rejectsB('rewards so big that Tickets can skip levels', c => { c.coins.clear = 150; }, 'Tickets for about');
   rejectsB('Tickets cheap enough to use on every rider', c => { by(c, 'ticket').price = 45; }, 'more than one Ticket per level');
-  rejectsB('rewards too small to keep buying Undo', c => { c.coins.clear = 5; c.coins.star = 5; }, 'one Undo per level');
+  rejectsB('rewards too small to keep buying Hint', c => { c.coins.clear = 5; c.coins.star = 5; }, 'one Hint per level');
+  rejectsB('Rainbows cheap enough to skip levels', c => { by(c, 'ticket').price = 35; by(c, 'rainbow').price = 40; }, 'Rainbows for about');
+  rejectsB('a hard bonus of zero', c => { c.coins.hard = 0; }, 'hard-level bonuses');
+  rejectsB('a Super Hard bonus no bigger than the Hard one', c => { c.coins.superHard = c.coins.hard; }, 'hard-level bonuses');
+  rejectsB('no continue settings', c => { delete c.cont; }, 'a continue adds');
+  rejectsB('a continue that adds one move', c => { c.cont.moves = 1; }, 'a continue adds');
+  rejectsB('a continue price that is not a round number', c => { c.cont.price = 103; }, 'continue price');
+  rejectsB('a continue that never gets dearer', c => { c.cont.step = 0; }, 'continue price');
+  rejectsB('a continue cheaper than two best wins', c => { c.cont.price = 95; }, 'first continue');
+  eq('a Hard level pays its bonus on top, a Super Hard level more', [B.reward(CFG, 3, 1) - B.reward(CFG, 3), B.reward(CFG, 3, 2) - B.reward(CFG, 3)], [CFG.coins.hard, CFG.coins.superHard]);
   eq('first-win reward grows with stars', [B.reward(CFG, 1) < B.reward(CFG, 2), B.reward(CFG, 2) < B.reward(CFG, 3)], [true, true]);
 }
 

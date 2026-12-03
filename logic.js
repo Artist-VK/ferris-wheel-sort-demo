@@ -4,7 +4,9 @@
 //   slot 0 is the bottom of the wheel, slots increase clockwise.
 // State: { off, cab:[color], cnt:[riders], q:[boarded per platform], nx, moves }
 //   cabin i currently sits at slot (i + off) mod n.
+//   A cabin color of WILD + c is a Rainbow cabin: it takes riders of any color, and goes back to color c when it is full.
 (function (root) {
+  var WILD = 5;
   function init(L) {
     return { off: 0, cab: L.cabins.slice(), cnt: L.cabins.map(function () { return 0; }),
              q: L.platforms.map(function () { return 0; }), nx: 0, moves: 0 };
@@ -31,13 +33,15 @@
   function resolve(L, s, ev) {
     for (var p = 0; p < L.platforms.length; p++) {
       var P = L.platforms[p], c = cabAt(L, s, P.slot);
-      while (s.q[p] < P.queue.length && P.queue[s.q[p]] === s.cab[c]) {
+      while (s.q[p] < P.queue.length && (s.cab[c] >= WILD || P.queue[s.q[p]] === s.cab[c])) {
+        var col = P.queue[s.q[p]];
         s.q[p]++; s.cnt[c]++;
-        if (ev) ev.push({ t: 'board', p: p, c: c, color: s.cab[c] });
+        if (ev) ev.push({ t: 'board', p: p, c: c, color: col });
         if (s.cnt[c] >= L.cap) {
           var from = s.cab[c];
           s.cnt[c] = 0;
-          if (L.next && s.nx < L.next.length && !lastNeeded(L, s, c)) s.cab[c] = L.next[s.nx++];
+          if (from >= WILD) s.cab[c] = from - WILD;            // a full Rainbow cabin gets its own color back; NEXT is not used
+          else if (L.next && s.nx < L.next.length && !lastNeeded(L, s, c)) s.cab[c] = L.next[s.nx++];
           if (ev) ev.push({ t: 'full', c: c, from: from, to: s.cab[c], nx: s.nx });
         }
       }
@@ -58,6 +62,16 @@
     ev.push({ t: 'ticket', p: p, color: P.queue[s.q[p]] });
     s.q[p]++;
     resolve(L, s, ev);                                         // the rider behind may match the cabin already there
+    return ev;
+  }
+  // Rainbow booster: the cabin at the bottom platform takes riders of any color until it is full - no move spent.
+  // When full it returns to its own color, so the colors on the wheel end up as they were: no dead end.
+  function rainbow(L, s) {
+    var ev = [], c = cabAt(L, s, 0);
+    if (s.cab[c] >= WILD) return ev;                           // already a Rainbow cabin: nothing to do
+    ev.push({ t: 'rainbow', c: c, color: s.cab[c] });
+    s.cab[c] += WILD;
+    resolve(L, s, ev);
     return ev;
   }
   function won(L, s) {
@@ -91,6 +105,6 @@
     return -1;
   }
 
-  var api = { init: init, clone: clone, cabAt: cabAt, resolve: resolve, move: move, ticket: ticket, won: won, solve: solve, key: key, lastNeeded: lastNeeded };
+  var api = { init: init, clone: clone, cabAt: cabAt, resolve: resolve, move: move, ticket: ticket, rainbow: rainbow, WILD: WILD, won: won, solve: solve, key: key, lastNeeded: lastNeeded };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FW = api;
 })(this);

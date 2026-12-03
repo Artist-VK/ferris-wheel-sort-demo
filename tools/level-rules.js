@@ -16,7 +16,13 @@ const PACKS = [
   { from: 26, name: 'Finale' },
 ];
 
+// Difficulty tags: level number -> 1 (Hard) or 2 (Super Hard). Every other level is normal.
+const HARD = { 15: 1, 20: 1, 25: 1, 30: 2 };
+
 const LIMITS = {
+  hardFirst: 13,               // no Hard level before this one: the early game stays gentle
+  hardMaxSpare: 3,             // a Hard level leaves little room for mistakes
+  hardMaxShare: 0.25,          // at most a quarter of the levels carry a tag
   levelCount: 30,
   wheelSizes: [6, 8, 10],      // cabins on the wheel
   colors: 5,                   // color ids 0..4
@@ -42,6 +48,7 @@ function packOf(levelNo) {                      // 1-based level number -> index
 }
 function isIntro(levelNo) { return PACKS.some(p => p.from === levelNo); }
 function packEnd(p) { return p + 1 < PACKS.length ? PACKS[p + 1].from - 1 : LIMITS.levelCount; }
+function hardOf(levelNo, map) { return (map || HARD)[levelNo] || 0; }
 
 // A careless player: always spins the shortest way to the nearest boarding. Returns moves used (Infinity = never finishes).
 // When both ways are equally near they take `first` (1 = clockwise, the default; -1 = counter-clockwise).
@@ -89,7 +96,7 @@ function bestPath(L) {
 function colorsCovered(L, s) {
   for (let p = 0; p < L.platforms.length; p++) {
     const q = L.platforms[p].queue;
-    for (let k = s.q[p]; k < q.length; k++) if (s.cab.indexOf(q[k]) === -1) return false;
+    for (let k = s.q[p]; k < q.length; k++) if (s.cab.indexOf(q[k]) === -1 && s.cab.indexOf(q[k] + FW.WILD) === -1) return false;   // a Rainbow cabin gets its color back
   }
   return true;
 }
@@ -221,8 +228,23 @@ function sameShapeKey(L) {
 }
 
 // Rules about the whole set: count, duplicates, and the difficulty curve inside each pack.
-function checkSet(levels) {
+function checkSet(levels, hardMap) {
   const e = [];
+  const map = hardMap || HARD, tagged = Object.keys(map).map(Number);
+  tagged.forEach(no => {
+    if (map[no] !== 1 && map[no] !== 2) e.push('level ' + no + ' has an unknown difficulty tag');
+    if (no < LIMITS.hardFirst) e.push('level ' + no + ' is tagged hard, before level ' + LIMITS.hardFirst);
+    if (no !== packEnd(packOf(no)) || isIntro(no)) e.push('level ' + no + ' is tagged hard but does not end its pack');
+    if (map[no] === 2 && no !== LIMITS.levelCount) e.push('level ' + no + ' is Super Hard but is not the last level');
+  });
+  if (map[LIMITS.levelCount] !== 2) e.push('the last level must be Super Hard');
+  if (tagged.length > LIMITS.hardMaxShare * LIMITS.levelCount) e.push('too many tagged levels (' + tagged.length + ')');
+  levels.forEach((L, i) => {
+    const h = hardOf(i + 1, map);
+    if (!L || typeof L !== 'object') return;
+    if ((L.hard || 0) !== h) e.push('level ' + (i + 1) + ' stores the wrong difficulty tag');
+    if (h && Number.isInteger(L.par) && Number.isInteger(L.limit) && L.limit - L.par > LIMITS.hardMaxSpare) e.push('level ' + (i + 1) + ' is tagged hard but has ' + (L.limit - L.par) + ' spare moves');
+  });
   if (levels.length !== LIMITS.levelCount) e.push('expected ' + LIMITS.levelCount + ' levels, found ' + levels.length);
   const seen = new Map();
   levels.forEach((L, i) => {
@@ -250,4 +272,4 @@ function checkSet(levels) {
   return e;
 }
 
-module.exports = { PACKS, LIMITS, minSpare, packOf, isIntro, packEnd, greedy, bestPath, colorsCovered, explore, sameShapeKey, checkLevel, checkSet };
+module.exports = { PACKS, HARD, LIMITS, minSpare, hardOf, packOf, isIntro, packEnd, greedy, bestPath, colorsCovered, explore, sameShapeKey, checkLevel, checkSet };
