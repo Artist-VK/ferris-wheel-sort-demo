@@ -206,6 +206,15 @@ rejects('a rider whose color is not on the wheel', L => { L.platforms[0].queue[1
 rejects('riders boarding before the first tap', L => { L.platforms[0].queue[0] = 1; }, 'before the first tap');
 rejects('nine NEXT cabins', L => { L.next = [0, 1, 2, 0, 1, 2, 0, 1, 2]; }, 'too many NEXT');
 rejects('NEXT cabins that the best solution never uses', L => { L.next = [1]; L.platforms[0].queue = [0]; }, 'never used');
+rejects('a NEXT cabin that never arrives', L => { L.cabins = [1, 1, 1, 2, 1, 0]; L.platforms[0].queue = [0, 0, 0, 2, 2]; L.next = [2, 1]; }, '1 NEXT cabins never arrive');
+rejects('a NEXT cabin that arrives when nobody waits for its color', L => { L.cabins = [1, 1, 1, 2, 1, 0]; L.platforms[0].queue = [0, 0, 0, 2, 2]; L.next = [1]; }, 'no rider of its color waiting');
+{
+  const ok = { n: 6, cap: 3, cabins: [1, 1, 1, 2, 1, 0], platforms: [{ slot: 0, queue: [0, 0, 0, 2, 2] }], next: [2] };
+  const p = R.bestPath(ok);
+  eq('a NEXT cabin that arrives for waiting riders is counted as used and needed', [p.nextUsed, p.nextIdle], [1, []]);
+  ok.next = [1];
+  eq('one that nobody waits for is reported, with a color that is waiting', R.bestPath(ok).nextIdle, [{ k: 0, want: 2 }]);
+}
 rejects('a wrong stored par', L => { L.par = 3; }, 'not the true best');
 rejects('too few spare moves', L => { L.par = 5; L.limit = 6; }, 'spare moves; needs');
 rejects('too many spare moves', L => { L.par = 5; L.limit = 12; }, 'too loose');
@@ -292,6 +301,7 @@ LEVELS.forEach((L, i) => {
   check(id + 'every reachable position was walked and can still be won', res.info.walked === true, res.info.states + ' positions, walked=' + res.info.walked);
   const path = R.bestPath(L);
   check(id + 'a best-move playthrough wins in exactly par moves', !!path && path.dirs.length === L.par);
+  check(id + 'every NEXT cabin arrives in the best solution, for a rider who is waiting', !!path && path.nextUsed === L.next.length && path.nextIdle.length === 0, path ? path.nextUsed + ' of ' + L.next.length + ' arrive, ' + path.nextIdle.length + ' unwanted' : '');
   // replay that solution move by move, as the page does, and check the bookkeeping on the way
   const s = FW.init(L);
   let boarded = 0, okCounts = true, wonEarly = false;

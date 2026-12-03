@@ -226,6 +226,8 @@
   var COLORS = ['#EF5A5F', '#4A90F7', '#F7B02E', '#4DB866', '#9B7BF5'];
   var DARK = ['#A82A30', '#1F5BC4', '#B9720C', '#2C7A3C', '#5F41C2'];     // roof and outline of each cabin
   var LIGHT = ['#ff9da1', '#9cc3ff', '#ffd27a', '#95e3a4', '#c9b5ff'];    // readable on the dark sky, for text
+  var FADE = [1, 1, 1, .7, .5, .35, .25, .18];                             // riders further back in a queue are drawn fainter
+  var NFADE = [1, .5, .22], NXX = 122;                                    // the same for upcoming cabins; NXX = where their row starts
   var HANG = 13;                                                          // cabins hang a little below the rim
   var HINTS = {
     2: 'Two platforms now. One good spin can board riders on both.',
@@ -365,7 +367,13 @@
       h += '<circle cx="' + f(front.x) + '" cy="' + f(front.y) + '" r="15" fill="rgba(255,255,255,.08)" stroke="rgba(255,255,255,.6)" stroke-width="1.5" stroke-dasharray="4 3"/>';
       for (var k = D.q[p]; k < P.queue.length; k++) {
         var j = k - D.q[p], pt = pos(P.slot, R + Q0 + QS * j);
-        h += shape(P.queue[k], pt.x, pt.y, j === 0 ? 10.5 : 8.5, COLORS[P.queue[k]], j === 0 ? 'stroke="#fff" stroke-width="2"' : 'stroke="rgba(15,8,45,.65)" stroke-width="1.5"');
+        h += shape(P.queue[k], pt.x, pt.y, j === 0 ? 10.5 : 8.5, COLORS[P.queue[k]], (j === 0 ? 'stroke="#fff" stroke-width="2"' : 'stroke="rgba(15,8,45,.65)" stroke-width="1.5"') +
+          ' opacity="' + FADE[Math.min(j, FADE.length - 1)] + '"');
+      }
+      if (left > 0) {                                          // how many riders this queue still holds, beside its front
+        var qa = Math.PI / 2 + P.slot * 2 * Math.PI / L.n, qx = front.x - Math.sin(qa) * 26, qy = front.y + Math.cos(qa) * 26;
+        h += '<circle cx="' + f(qx) + '" cy="' + f(qy) + '" r="9.5" fill="#1b1242" stroke="rgba(255,255,255,.75)" stroke-width="1.5"/>' +
+             '<text x="' + f(qx) + '" y="' + f(qy + 4.3) + '" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="600">' + left + '</text>';
       }
     }
 
@@ -418,13 +426,15 @@
     // --- upcoming cabin colors (extra cabins, not something you must use up); hidden once the level ends
     if (L.next && L.next.length && !over) {
       var nx0 = VB.x + 10, ny0 = VB.y + 8;
-      h += '<text x="' + f(nx0) + '" y="' + f(ny0 + 16) + '" fill="#cfc4ee" font-size="13" font-weight="500">NEXT CABINS</text>';
-      for (i = D.nx; i < L.next.length && i < D.nx + 4; i++) {
-        var x = nx0 + 98 + (i - D.nx) * 28;
-        h += '<rect x="' + f(x) + '" y="' + f(ny0 + 1) + '" width="24" height="20" rx="6" fill="' + COLORS[L.next[i]] + '" stroke="' + (i === D.nx ? '#fff' : DARK[L.next[i]]) + '" stroke-width="' + (i === D.nx ? 2 : 1.5) + '"/>' + shape(L.next[i], x + 12, ny0 + 11, 4.5, '#fff');
+      // drawn like a queue: small cabins waiting their turn, the first one clear and the ones behind it fading, with a count
+      if (D.nx < L.next.length) h += '<text x="' + f(nx0) + '" y="' + f(ny0 + 16) + '" fill="#cfc4ee" font-size="13" font-weight="500">NEXT CABINS ' +
+        '<tspan fill="#ffc94a" font-size="17" font-weight="600">' + (L.next.length - D.nx) + '</tspan></text>';
+      for (i = D.nx; i < L.next.length && i < D.nx + NFADE.length; i++) {
+        var x = nx0 + NXX + (i - D.nx) * 30, nk = L.next[i], y = ny0 + 12;
+        h += '<g opacity="' + NFADE[i - D.nx] + '"><rect x="' + f(x - 14) + '" y="' + f(y - 12) + '" width="28" height="7" rx="3.5" fill="' + DARK[nk] + '"/>' +
+             '<rect x="' + f(x - 12) + '" y="' + f(y - 8) + '" width="24" height="19" rx="5" fill="' + COLORS[nk] + '" stroke="' + (i === D.nx ? '#fff' : DARK[nk]) + '" stroke-width="' + (i === D.nx ? 2 : 1.5) + '"/>' +
+             shape(nk, x, y + 2, 4.5, '#fff') + '</g>';
       }
-      if (L.next.length - D.nx > 4) h += '<text x="' + f(nx0 + 98 + 4 * 28) + '" y="' + f(ny0 + 16) + '" fill="#cfc4ee" font-size="13">+' + (L.next.length - D.nx - 4) + '</text>';
-      if (D.nx >= L.next.length) h += '<text x="' + f(nx0 + 98) + '" y="' + f(ny0 + 16) + '" fill="#9a8fc4" font-size="13">none left</text>';
     }
     svg.innerHTML = h;
     requestAnimationFrame(draw);
@@ -841,7 +851,7 @@
         D.cnt[e.c] = 0;
         buzz(30);
         if (e.nx > D.nx) {                                  // a NEXT CABINS color was used: fly it from the strip to this cabin
-          var from0 = { x: VB.x + 10 + 98 + 12, y: VB.y + 8 + 11 }, chip = { chip: true, color: e.to, x: from0.x, y: from0.y };
+          var from0 = { x: VB.x + 10 + NXX, y: VB.y + 8 + 12 }, chip = { chip: true, color: e.to, x: from0.x, y: from0.y };
           await sleep(160);
           if (my !== run) return;
           D.nx = e.nx; fliers.push(chip);

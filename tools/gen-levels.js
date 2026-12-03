@@ -14,7 +14,8 @@ function rng(seed) {
   };
 }
 
-// plats: [position, riders].  opt: wanted range for the best solution (par).
+// plats: [position, riders].  next: the most NEXT cabins the level may have (it keeps only the ones its best solution uses).
+// opt: wanted range for the best solution (par).
 // gap: how many moves careless play should waste (higher = trickier).  slack: spare moves on top of par.
 const SPECS = [
   // 1-2  Tutorial - hand-made (spin, match a color, fill a cabin, limited moves)
@@ -71,6 +72,18 @@ function candidate(spec, r) {
     next: Array.from({ length: spec.next }, pick),
   };
 }
+// NEXT cabins must earn their place: every one arrives in the best solution, and a rider of its color is waiting when it does.
+// A random draw rarely manages that, so mend it: recolor a cabin nobody waits for, and drop the ones that never arrive.
+function mendNext(L) {
+  for (let round = 0; round < 12; round++) {
+    const p = R.bestPath(L);
+    if (!p) return null;
+    if (p.nextIdle.length) { L.next[p.nextIdle[0].k] = p.nextIdle[0].want; continue; }
+    if (p.nextUsed < L.next.length) { L.next = L.next.slice(0, p.nextUsed); if (!L.next.length) return null; continue; }
+    return L;
+  }
+  return null;
+}
 function finish(L, par, slack, no) {
   if (R.hardOf(no)) L.hard = R.hardOf(no);                     // Hard / Super Hard tag (level-rules.js HARD)
   L.par = par;
@@ -83,7 +96,7 @@ function finish(L, par, slack, no) {
 let shipped = [];
 if (process.argv.indexOf('--fresh') === -1) { try { shipped = require('../levels.js'); } catch (e) { shipped = []; } }
 function fitsSpec(L, spec) {
-  return !!L && L.n === spec.n && L.cap === (spec.cap || 3) && L.next.length === spec.next && L.platforms.length === spec.plats.length &&
+  return !!L && L.n === spec.n && L.cap === (spec.cap || 3) && (spec.next ? L.next.length >= 1 && L.next.length <= spec.next : L.next.length === 0) && L.platforms.length === spec.plats.length &&
     spec.plats.every(([slot, len], p) => L.platforms[p].slot === slot && L.platforms[p].queue.length === len) &&
     L.cabins.every(c => c < spec.k) && new Set(L.cabins).size === spec.k;
 }
@@ -116,11 +129,14 @@ SPECS.forEach((spec, idx) => {
       const s = FW.init(L), ev = [];
       FW.resolve(L, s, ev);
       if (ev.length) continue;                                   // cheap checks first
-      const par = FW.solve(L, s);
+      const rough = FW.solve(L, s);
+      if (rough === null || rough < 1) continue;
+      if (spec.next && !mendNext(L)) continue;
+      const par = spec.next ? FW.solve(L, s) : rough;
       if (par === null || par < lo || par > hi) continue;
       const res = R.checkLevel(L, no);                           // then every master rule
       if (res.errors.length) continue;
-      const score = -Math.abs(res.info.gap - spec.gap) * 100 + par;
+      const score = -Math.abs(res.info.gap - spec.gap) * 100 + par + L.next.length * 3;   // nearest to the wanted trickiness; then longer, with more NEXT cabins
       if (!best || score > best.score) best = { L, info: res.info, score };
       if (res.info.gap === spec.gap && trial > 300) break;
     }

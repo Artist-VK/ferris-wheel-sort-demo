@@ -59,6 +59,11 @@ average player wins each of them on the first try at least 7 times in 10. The fi
 | D2 | First level of a pack: careless play (always the nearest boarding) wastes at most 3 moves. | A new idea is introduced gently. |
 | D3 | Every other level: careless play wastes at least 2 moves. | The level must reward thinking. |
 | D4 | Careless play can still finish (it is never stuck forever). | Follows from A2; checked anyway. |
+| D5 | Every NEXT cabin arrives in the best solution: a level has no more of them than it uses. | A cabin shown in the NEXT row that never comes is noise. |
+| D6 | When a NEXT cabin arrives in the best solution, at least one rider of its color is still waiting. | A new color nobody needs only confuses. |
+
+D5 and D6 are judged on one best-move playthrough. The generator draws NEXT colors at random and then mends them: it recolors a cabin
+nobody waits for and drops the ones that never arrive, so the `next` number in its SPECS is the most a level may have.
 
 "Careless play" is checked with both habits: a player who goes clockwise when two boardings are equally
 near, and one who goes counter-clockwise. D2 must hold for the worse of the two, D3 for the better, so a

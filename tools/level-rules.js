@@ -74,9 +74,10 @@ function greedy(L, first) {
   return FW.won(L, s) ? m : Infinity;
 }
 
-// One best-move playthrough. Returns { dirs, nextUsed } or null when the level cannot be won.
+// One best-move playthrough. Returns { dirs, nextUsed, nextIdle } or null when the level cannot be won.
+// nextIdle lists the NEXT cabins that arrived while no rider of their color was waiting: { k: index in L.next, want: a color that was waiting }.
 function bestPath(L) {
-  const s = FW.init(L), dirs = [];
+  const s = FW.init(L), dirs = [], nextIdle = [];
   let guard = 0;
   while (!FW.won(L, s) && guard++ < 300) {
     const cur = FW.solve(L, s);
@@ -85,11 +86,24 @@ function bestPath(L) {
     for (const d of [1, -1]) {
       const t = FW.clone(s);
       FW.move(L, t, d);
-      if ((FW.won(L, t) ? 0 : FW.solve(L, t)) === cur - 1) { FW.move(L, s, d); dirs.push(d); moved = true; break; }
+      if ((FW.won(L, t) ? 0 : FW.solve(L, t)) === cur - 1) {
+        const q = s.q.slice();                                   // follow the queues event by event, to see who waits when a NEXT cabin arrives
+        let nx = s.nx;
+        FW.move(L, s, d).forEach(ev => {
+          if (ev.t === 'board') q[ev.p]++;
+          else if (ev.t === 'full' && ev.nx > nx) {
+            nx = ev.nx;
+            const count = {};
+            L.platforms.forEach((P, p) => { for (let k = q[p]; k < P.queue.length; k++) count[P.queue[k]] = (count[P.queue[k]] || 0) + 1; });
+            if (!count[ev.to]) nextIdle.push({ k: ev.nx - 1, want: Number(Object.keys(count).sort((a, b) => count[b] - count[a])[0]) });
+          }
+        });
+        dirs.push(d); moved = true; break;
+      }
     }
     if (!moved) return null;
   }
-  return FW.won(L, s) ? { dirs, nextUsed: s.nx } : null;
+  return FW.won(L, s) ? { dirs, nextUsed: s.nx, nextIdle } : null;
 }
 
 // Every color a waiting rider needs still has a cabin on the wheel. While this holds, the level can always be finished.
@@ -179,7 +193,10 @@ function checkLevel(L, levelNo) {
   const path = bestPath(L);
   if (!path || path.dirs.length !== par) e.push('a best-move playthrough does not finish in par');
   info.nextUsed = path ? path.nextUsed : 0;
+  info.nextIdle = path ? path.nextIdle.length : 0;
   if (L.next.length && info.nextUsed === 0) e.push('NEXT cabins are never used in the best solution, so they are just decoration');
+  else if (info.nextUsed < L.next.length) e.push((L.next.length - info.nextUsed) + ' NEXT cabins never arrive in the best solution');
+  if (info.nextIdle) e.push(info.nextIdle + ' NEXT cabins arrive with no rider of its color waiting');
 
   // careless play, with either habit when two boardings are equally near
   const cw = greedy(L, 1), ccw = greedy(L, -1), intro = isIntro(levelNo);
